@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import "./landing.css";
+import { LandingFeatureDemo } from "./LandingFeatureDemo";
 
 const industries = [
   { name: "Freight transport", title: "Every load deserves", accent: "the right journey.", text: "Connect your freight with available capacity. Find suitable transporters, agree on the details and follow every delivery.", image: "freight-cargo-routes", link: "Move your freight" },
@@ -62,7 +63,7 @@ export default function PublicLanding() {
         <div className="lp-instrument-panel">
           <div className="lp-feature-select" aria-label="Explore platform features">{capabilities.map((item, index) => <button key={item.name} aria-pressed={capability === index} onClick={() => setCapability(index)} className={capability === index ? "active" : ""}>{item.name}</button>)}</div>
           <div className="lp-instrument-body">
-            <div className="lp-dial" aria-hidden="true"><svg viewBox="0 0 320 215"><defs><linearGradient id="lp-dial-gold"><stop stopColor="#b47f00"/><stop offset="1" stopColor="#ffda50"/></linearGradient></defs><path className="lp-dial-track" d="M 40 175 A 120 120 0 1 1 280 175"/><path className="lp-dial-arc" d="M 40 175 A 120 120 0 1 1 280 175"/>{Array.from({ length: 25 }, (_, index) => <line key={index} x1="160" y1="43" x2="160" y2={index % 3 === 0 ? "57" : "50"} transform={`rotate(${-90 + index * 7.5} 160 175)`} />)}<g className="lp-dial-needle" style={{ transform: `rotate(${feature.angle}deg)` }}><path d="M 157 175 L 160 72 L 165 175 Z"/><circle cx="160" cy="175" r="9"/></g></svg><div className="lp-dial-caption">TAMP<span>CONNECTED OPERATIONS</span></div></div>
+            <LandingFeatureDemo key={capability} feature={capability} />
             <div className="lp-feature-description" key={feature.name}><p className="lp-eyebrow">{feature.name}</p><h3>{feature.caption}</h3><p>{feature.text}</p></div>
           </div>
           <div className="lp-feature-flow" aria-label={`${feature.name} process`}>{feature.stages.map(stage => <span key={stage}>{stage}</span>)}</div>
