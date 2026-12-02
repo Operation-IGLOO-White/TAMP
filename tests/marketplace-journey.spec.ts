@@ -13,7 +13,7 @@ const trip = { id: "TP-FLOW-58", matchId: match.id, status: "SCHEDULED", progres
 const empty = { ratings: [], disputes: [], acceptances: [], reservations: [], audit: [], fuelLogs: [], maintenance: [], proofs: [], incidents: [], invoices: [], transactions: [], dispatches: [] };
 
 test("visible two-party marketplace journey through live movement", async ({ page, context }) => {
-  let actor: any = owner;
+  let actor: typeof owner | typeof carrier | typeof driver | typeof admin = owner;
   let phase: "empty" | "matched" | "accepted" | "confirmed" | "completed" = "empty";
   let invoiceStatus: "ISSUED" | "PAID" | "SETTLED" = "ISSUED";
   const invoice = { id: "IV-FLOW-58", invoiceNumber: "TAMP-20261019-LOW58", tripId: trip.id, loadId: load.id, matchId: match.id, ownerId: owner.id, carrierId: carrier.id, currency: "ZAR", subtotal: 12913.04, vatRate: 0.15, vatAmount: 1936.96, total: 14850, platformFeeRate: 0.10, platformFee: 1291.30, carrierPayout: 13558.70, status: invoiceStatus, payoutStatus: "PENDING", issuedAt: "2026-10-19T14:00:00+02:00", dueAt: "2026-10-26T14:00:00+02:00", paidAt: null, paidOutAt: null, lineItems: [{ description: "Freight service Johannesburg to Durban", quantity: 1, unitAmount: 12913.04, amount: 12913.04 }] };
@@ -44,7 +44,7 @@ test("visible two-party marketplace journey through live movement", async ({ pag
   await page.route("**/api/trpc/**", async (request) => {
     const names = new URL(request.request().url()).pathname.split("/api/trpc/")[1]!.split(",");
     const response = names.map((name) => {
-      let json: any = [];
+      let json: unknown = [];
       if (name === "auth.me") json = actor;
       else if (name === "snapshot.load") json = snapshot();
       else if (name === "notifications.unreadCount") json = 0;

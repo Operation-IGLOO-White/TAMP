@@ -1,10 +1,13 @@
+import permissions from "./support/role-permissions";
 import { expect, test, type Page } from "@playwright/test";
 
 async function mockApi(page: Page, role?: string) {
   const party = role
     ? {
         id: "P-TEST",
-        role,
+        role: role === "CARGO_OPERATOR" ? "FREIGHT_OWNER" : role === "DISPATCHER" ? "TRANSPORTER" : role === "PLATFORM_ADMIN" ? "ADMIN" : role,
+        permissions: permissions[(role === "PLATFORM_ADMIN" ? "ADMIN" : role) as keyof typeof permissions] ?? [],
+        systemRole: role === "ADMIN" ? "system_super_user" : undefined,
         companyName: "Test Company",
         contactName: "Test User",
         email: "test@example.test",
@@ -57,6 +60,8 @@ async function mockApi(page: Page, role?: string) {
               ? party
               : path === "snapshot.load"
                 ? snapshot
+                : path === "freightWorkspace.list" ? { customers: [], locations: [], templates: [] }
+                : path === "passenger.fleet" ? { vehicles: [], drivers: [], subtypes: {} }
                 : path === "notifications.unreadCount"
                   ? 0
                   : path === "geocode.reverse"
@@ -111,6 +116,11 @@ const roleRoutes: Record<string, string[]> = {
     "/owner/history",
     "/owner/billing",
     "/owner/profile",
+    "/owner/shipments",
+    "/owner/directory",
+    "/owner/offers",
+    "/passenger-charter",
+    "/asset-hire",
     "/messages",
     "/owner/loads/LD-123",
   ],
@@ -123,21 +133,22 @@ const roleRoutes: Record<string, string[]> = {
     "/transporter/engagements",
     "/transporter/dispatch",
     "/transporter/profile",
+    "/transporter/passenger-fleet",
+    "/asset-hire",
     "/messages",
     "/driver",
   ],
   DRIVER: [
     "/driver",
-    "/driver/dashboard",
-    "/driver/fleet",
-    "/driver/fleet-ops",
+    "/driver/home",
     "/driver/history",
-    "/transporter/earnings",
-    "/driver/engagements",
-    "/driver/dispatch",
+
     "/driver/profile",
     "/messages",
   ],
+  CARGO_OPERATOR: ["/owner", "/owner/shipments", "/owner/board", "/owner/offers", "/passenger-charter", "/asset-hire", "/messages"],
+  DISPATCHER: ["/transporter", "/transporter/fleet", "/transporter/dispatch", "/transporter/engagements", "/transporter/passenger-fleet", "/messages"],
+  PLATFORM_ADMIN: ["/admin", "/admin/users", "/admin/trucks", "/admin/verification?queue=passenger", "/admin/access-control", "/admin/matching"],
   ADMIN: [
     "/admin",
     "/admin/users",

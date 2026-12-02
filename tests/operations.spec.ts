@@ -1,9 +1,10 @@
+import permissions from "./support/role-permissions";
 import { expect, test, type Page } from "@playwright/test";
 
 const demoPause = (page: Page) => process.env["PLAYWRIGHT_DEMO"] === "1" ? page.waitForTimeout(2500) : Promise.resolve();
 
 const driver = {
-  id: "P-DRIVER-DEMO", role: "DRIVER", companyName: "TAMP Logistics", contactName: "Lerato Dlamini",
+  id: "P-DRIVER-DEMO", role: "DRIVER", permissions: permissions.DRIVER, companyName: "TAMP Logistics", contactName: "Lerato Dlamini",
   email: "driver@example.test", phone: "+27 82 000 0000", province: "GP", verification: "VERIFIED",
   ratingAvg: 4.8, ratingCount: 42, suspended: false, createdAt: "2026-01-01", onboardingComplete: true,
 };
@@ -29,7 +30,7 @@ const match = {
   status: "CONFIRMED", initiatedBy: "SYSTEM", expiresAt: "2027-01-01", createdAt: "2026-10-14",
 };
 const trip = {
-  id: "TP-DEMO-58", matchId: match.id, status: "IN_TRANSIT", progressPct: 62,
+  id: "TP-DEMO-58", assignedDriverId: driver.id, matchId: match.id, status: "IN_TRANSIT", progressPct: 62,
   etaAt: "2026-10-15T12:40:00+02:00", simulatedPosition: null,
   events: [
     { status: "SCHEDULED", at: "2026-10-15T06:30:00+02:00", byUserId: carrier.id },
@@ -44,7 +45,7 @@ const trip = {
 async function mockOperationalApi(page: Page) {
   const snapshot = {
     parties: [driver, owner, carrier], loads: [load], trucks: [truck], matches: [match], trips: [trip],
-    ratings: [], disputes: [], acceptances: [], reservations: [], audit: [], fuelLogs: [], maintenance: [], proofs: [], incidents: [], invoices: [], transactions: [], dispatches: [],
+    ratings: [], disputes: [], acceptances: [], reservations: [], audit: [], fuelLogs: [], maintenance: [], proofs: [], incidents: [], invoices: [], transactions: [], dispatches: [{ id: "DS-DEMO", tripId: trip.id, driverId: driver.id, status: "ACCEPTED", offeredAt: "2026-10-15T06:00:00+02:00" }],
   };
   await page.route("**/api/trpc/**", async (route) => {
     const names = new URL(route.request().url()).pathname.split("/api/trpc/")[1]!.split(",");
