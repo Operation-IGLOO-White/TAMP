@@ -498,3 +498,6 @@
 .login-standalone .login-error {
   color: #a01524;
 }
+
+/* Preserve the supplied logo artwork on every surface. */
+.brand-logo-base,.dark .brand-logo-base,.brand-logo-dark-surface .brand-logo-base{filter:none;background:#fff;border-radius:3px;}
