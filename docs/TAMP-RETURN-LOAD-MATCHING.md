@@ -1,12 +1,12 @@
 # Return-load matching algorithm
 
-Implemented: 4 December 2026. Scope: freight return-load planning in Transporter → Engagements → Return-load planning.
+Implemented: 4 December 2026. Scope: freight return-load planning, conditional reservations and linked activation in Transporter → Engagements → Return-load planning.
 
 ## Purpose
 
 Recommend the next suitable load near a truck's expected delivery destination, reducing the search for work after a delivery. A return load may go home, follow a preferred destination, or continue elsewhere. A preferred destination improves ranking; it is not a compulsory destination filter.
 
-This release provides recommendations and per-truck settings. It does not accept, reserve, dispatch or automatically book the next load. Current truck, match and trip states remain unchanged. Advance reservations, notifications about new return opportunities and linked-trip delay handling require a later implementation.
+Transporters can now request a conditional future reservation from a recommendation. Freight owners approve it in Matches & Offers. Both approvals refer to the same saved terms. The current truck and trip stay unchanged until the current trip finishes. Only then can a separate trip and dispatch record be created after final checks.
 
 ## Settings
 
@@ -96,7 +96,7 @@ Returns `{ items, total, trucks, generatedAt }`. Each item includes truck and lo
 }
 ```
 
-Returns `{ "ok": true }`. Bounds and unknown fields are validated. A successful update is audited. Cross-organisation writes are denied. No schema migration is required because settings use the existing settings table.
+Returns `{ "ok": true }`. Bounds and unknown fields are validated. A successful update is audited. Cross-organisation writes are denied. Preferences still use the existing settings table. The linked-reservation feature requires backend migration `u12ef3456a7b` to create `return_load_reservations`.
 
 ## Verification
 
@@ -116,6 +116,79 @@ The API checks cover authentication, preference persistence, invalid radius, idl
 
 Manual review: open Engagements as a transporter, expand Return-load planning, save preferences, refresh, inspect the score breakdown and verify that the current truck and trip are unchanged. A missing recommendation can mean an overdue/missing final estimate, additional reservation, insufficient score or failed eligibility check.
 
-## Next extension
+## Conditional future reservation lifecycle
 
-Add explicit return-load offer acceptance and a linked future reservation. Revalidate road routes, availability, compliance and offer terms at acceptance, then propagate delays from the current trip. Keep each trip's waybill, driver response, tracking and invoice independent. Never activate future work merely because it was recommended.
+| State | Meaning | Next step |
+| --- | --- | --- |
+| REQUESTED | Transporter has approved a displayed return-load request | Freight owner reviews and approves, or either party cancels |
+| RESERVED | Both parties approved identical saved terms; a future load slot is held | Wait for the current trip to complete |
+| NEEDS_REVIEW | Timing, terms, verification or availability no longer passes checks | Review a fresh recommendation; the previous future slot is released |
+| ACTIVATED | A separate confirmed match, trip and dispatch flow was created | Open Dispatch; assign a driver and obtain their acceptance |
+| CANCELLED | Either party cancelled before activation, with a reason | History is retained and any future slot is released |
+
+A requested reservation does not hold a freight slot, but only one requested or reserved return is allowed per truck. Freight-owner approval holds one slot. Ordinary match acceptance counts these approved future slots too. A shared commercial transaction lock and a unique pending-return index prevent conflicting concurrent approvals.
+
+### Approval and activation algorithm
+
+```text
+propose:
+  authenticate; require matches.manage and verified account
+  lock commercial transitions
+  re-read recommendation and compare its review hash
+  verify ownership, live compliance and remaining load capacity
+  save commercial terms, planning assumptions, preferences and transporter approval
+  leave current truck/trip unchanged; notify the two organisations
+
+approve:
+  require freight-owner organisation, explicit consent and exact terms hash
+  lock commercial transitions; recheck capacity, terms, timing and compliance
+  save freight-owner approval; hold one future load slot
+  leave current truck/trip unchanged
+
+reconcile (each minute and after trip progression):
+  lock commercial transitions
+  for each pending or reserved return:
+    create transaction savepoint
+    recheck unchanged terms, current estimate, parties, truck and load capacity
+    if any condition fails:
+      roll back this savepoint; mark NEEDS_REVIEW; release future slot; notify
+    else if both approved and parent trip is COMPLETED:
+      calculate earliest pickup arrival using actual completion + turnaround + empty travel
+      recheck pickup window and current compliance
+      materialise the exact approved terms and the two approval receipts
+      create an independent confirmed match, scheduled trip and dispatch flow
+      link new trip to parentTripId and returnReservationId
+      mark ACTIVATED; notify both organisations
+```
+
+The new trip starts at 0%, gets separate GPS, stop progress, messaging, waybill and invoice, and uses normal driver-assignment rules. No previous driver acceptance or delivery proof is inherited. Creating a scheduled trip does not start it. A failed activation rolls back all new operational records before marking the reservation for review.
+
+### Reservation API
+
+- `GET /api/v1/return-loads/reservations`: current organisation's requests and history, with an `incoming` flag for the freight owner. Requires `matches.read`.
+- `POST /api/v1/return-loads/reservations`: `{ truckId, loadId, parentTripId, reviewHash, agreed: true }`. Requires `matches.manage`, verified account and ownership of the truck.
+- `POST /api/v1/return-loads/reservations/{id}/respond`: `{ action: "approve", termsHash, agreed: true }` or `{ action: "cancel", termsHash, reason }`. Approval is restricted to the freight-owner organisation; either party can cancel before activation. Cancellation of an activated job uses its normal operational cancellation screen.
+
+Repeated submissions of the same request, approval or cancellation are idempotent. Changes to terms require a fresh request. Organisation-scoped notifications explain whether a return load was requested, approved, moved to Dispatch, cancelled or needs review.
+
+### Deployment and tests
+
+From the backend repository, with the intended application's database configured:
+
+```bash
+.venv/bin/alembic upgrade head
+```
+
+Then restart the backend so the one-minute reconciliation worker is running. This implementation was tested on an isolated temporary PostgreSQL database; it does not migrate a production database automatically.
+
+Integration tests, using a dedicated test database:
+
+```bash
+TEST_DATABASE_URL=postgresql+asyncpg://.../tamp_test .venv/bin/pytest -q tests/test_return_reservations.py
+```
+
+The saved tests cover unchanged current work, two-party approval, exact approved-term hashes, idempotent activation, cross-company isolation, stale terms, missing consent, conflicting future slots, cancellation reasons, parent cancellation, delay review and transaction rollback during activation.
+
+### Remaining extensions
+
+Provider-verified road travel times and traffic-aware turnaround estimates can replace the planning assumptions. Email/push delivery, a multi-leg route calendar and accepting several chained future trips remain separate enhancements. This release deliberately allows only one future reservation per truck.

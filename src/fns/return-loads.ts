@@ -1,5 +1,5 @@
 import type { Money, Place } from "@/types/domain";
-import { userFacingError } from "@/lib/api-errors";
+import { responseError, userFacingError } from "@/lib/api-errors";
 
 export interface ReturnLoadPreferences {
   enabled: boolean;
@@ -9,6 +9,7 @@ export interface ReturnLoadPreferences {
 }
 export interface ReturnLoadRecommendation {
   id: string;
+  reviewHash: string;
   tripId: string;
   truckId: string;
   registration: string;
@@ -40,11 +41,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     });
     if (!response.ok) {
       throw new Error(
-        userFacingError({
-          message:
-            "Return-load recommendations could not be updated. Please refresh and try again.",
-          data: { httpStatus: response.status },
-        }),
+        await responseError(
+          response,
+          "The return-load request could not be completed. Please refresh and try again.",
+        ),
       );
     }
     return (await response.json()) as T;
@@ -59,4 +59,44 @@ export const saveReturnLoadPreferences = (truckId: string, preferences: ReturnLo
   request<{ ok: boolean }>(`/${encodeURIComponent(truckId)}/preferences`, {
     method: "PUT",
     body: JSON.stringify(preferences),
+  });
+
+export interface ReturnReservation {
+  id: string;
+  status: "REQUESTED" | "RESERVED" | "NEEDS_REVIEW" | "CANCELLED" | "ACTIVATED";
+  truckId: string;
+  loadId: string;
+  parentTripId: string;
+  registration: string;
+  incoming: boolean;
+  termsHash: string;
+  activatedTripId?: string;
+  planning: ReturnLoadRecommendation;
+  history: { event: string; at: string; detail: string }[];
+}
+export const getReturnReservations = () => request<ReturnReservation[]>("/reservations");
+export const proposeReturnReservation = (item: ReturnLoadRecommendation) =>
+  request<ReturnReservation>("/reservations", {
+    method: "POST",
+    body: JSON.stringify({
+      truckId: item.truckId,
+      loadId: item.loadId,
+      parentTripId: item.tripId,
+      reviewHash: item.reviewHash,
+      agreed: true,
+    }),
+  });
+export const respondReturnReservation = (
+  item: ReturnReservation,
+  action: "approve" | "cancel",
+  reason?: string,
+) =>
+  request<ReturnReservation>(`/reservations/${encodeURIComponent(item.id)}/respond`, {
+    method: "POST",
+    body: JSON.stringify({
+      action,
+      termsHash: item.termsHash,
+      agreed: action === "approve",
+      ...(reason ? { reason } : {}),
+    }),
   });
