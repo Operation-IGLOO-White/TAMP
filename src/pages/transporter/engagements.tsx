@@ -1,3 +1,4 @@
+import { ReturnLoadRecommendations } from "@/components/tamp/ReturnLoadRecommendations";
 import { useCharterEngagements } from "@/lib/use-charter-engagements";
 import { useSearchParams } from "react-router-dom";
 import { CharterBookings } from "@/components/tamp/CharterBookings";
@@ -163,6 +164,8 @@ function EngagementsPage() {
           <StatTile label="Requested" value={requested.length} tone="muted" />
           <StatTile label="Opportunities" value={opportunities.length} tone="muted" />
         </div>
+
+        {service !== "passenger" && <ReturnLoadRecommendations />}
 
         {service !== "freight" && <section className="grid gap-3">
           <h2 className="text-sm font-bold">Passenger requests & quotes</h2>

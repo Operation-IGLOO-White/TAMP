@@ -1,0 +1,284 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { useTamp } from "@/context/TampContext";
+import { AddressInput } from "./AddressInput";
+import { formatMoney } from "@/lib/tamp-data";
+import {
+  getReturnLoads,
+  saveReturnLoadPreferences,
+  type ReturnLoadPreferences,
+} from "@/fns/return-loads";
+
+const date = (value: string) =>
+  new Intl.DateTimeFormat("en-ZA", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Africa/Johannesburg",
+  }).format(new Date(value));
+
+export function ReturnLoadRecommendations() {
+  const { authParty } = useTamp();
+  const [open, setOpen] = useState(false);
+  const key = ["return-loads", authParty?.id, authParty?.activeOrganisationId];
+  const query = useQuery({
+    queryKey: key,
+    queryFn: getReturnLoads,
+    enabled:
+      open &&
+      Boolean(
+        authParty?.permissions?.includes("matches.read") &&
+        authParty?.permissions?.includes("trucks.read"),
+      ),
+    staleTime: 60_000,
+  });
+  const client = useQueryClient();
+  if (
+    !authParty?.permissions?.includes("matches.read") ||
+    !authParty?.permissions?.includes("trucks.read")
+  )
+    return null;
+  return (
+    <section className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex w-full items-center justify-between gap-4 p-4 text-left sm:p-5"
+      >
+        <span>
+          <span className="block font-bold">Return-load planning</span>
+          <span className="text-xs text-muted-foreground">
+            Find the next load near your current delivery destination.
+          </span>
+        </span>
+        <span className="shrink-0 text-sm font-semibold text-signal">
+          {open ? "Hide" : "Explore"}
+          {query.data ? ` · ${query.data.total}` : ""}
+        </span>
+      </button>
+      {open && (
+        <div className="space-y-4 border-t p-4 sm:p-5">
+          <p className="rounded-xl bg-signal/10 p-3 text-sm">
+            Planning estimates only. Current work stays reserved. These recommendations do not
+            reserve or accept a next job. All times are SAST.
+          </p>
+          {query.isPending && (
+            <div
+              role="progressbar"
+              aria-label="Finding return loads"
+              className="h-1 animate-pulse rounded bg-signal"
+            />
+          )}
+          {query.isError && (
+            <div role="alert" className="text-sm text-destructive">
+              {query.error.message}{" "}
+              <button type="button" className="underline" onClick={() => query.refetch()}>
+                Retry
+              </button>
+            </div>
+          )}
+          {query.data && (
+            <>
+              <div className="grid gap-4 lg:grid-cols-2">
+                {query.data.items.map((item) => (
+                  <article key={item.id} className="min-w-0 rounded-xl border p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h3 className="font-bold">{item.registration}</h3>
+                        <p className="break-all text-xs text-muted-foreground">
+                          Next load · {item.loadId}
+                        </p>
+                      </div>
+                      <span className="font-mono text-lg font-bold text-signal">
+                        {item.score.toFixed(1)}
+                        <span className="text-xs text-muted-foreground">/100</span>
+                      </span>
+                    </div>
+                    <p className="my-3 text-sm font-semibold">
+                      {item.origin.label} <span className="text-signal">→</span>{" "}
+                      {item.destination.label}
+                    </p>
+                    <dl className="grid grid-cols-1 gap-3 rounded-lg bg-muted/50 p-3 text-sm sm:grid-cols-2">
+                      <div>
+                        <dt className="text-xs text-muted-foreground">
+                          Free after current delivery
+                        </dt>
+                        <dd>{date(item.projection.readyAt)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">Estimated empty travel</dt>
+                        <dd>
+                          {item.emptyKm} km · ~{item.travelMinutes} min
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">
+                          Earliest estimated arrival
+                        </dt>
+                        <dd>{date(item.estimatedPickupArrival)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">Pickup window</dt>
+                        <dd>
+                          {date(item.pickupWindow.from)} – {date(item.pickupWindow.to)}
+                        </dd>
+                      </div>
+                    </dl>
+                    {item.rate && (
+                      <p className="mt-3 font-mono text-sm font-bold">{formatMoney(item.rate)}</p>
+                    )}
+                    <details className="mt-3 text-sm">
+                      <summary className="cursor-pointer font-semibold">Why this load?</summary>
+                      <ul className="mt-2 space-y-2">
+                        {item.breakdown.map((rule) => (
+                          <li key={rule.ruleId}>
+                            <span className="flex justify-between gap-3">
+                              <span>{rule.label}</span>
+                              <span>
+                                {rule.earned}/{rule.weight}
+                              </span>
+                            </span>
+                            <span className="text-xs text-muted-foreground">{rule.detail}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  </article>
+                ))}
+              </div>
+              {query.data.items.length === 0 && (
+                <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
+                  No suitable return loads yet. Recommendations require one active freight trip, a
+                  future delivery estimate and an eligible next load within the pickup window. Other
+                  reservations can prevent recommendations.
+                </p>
+              )}
+              {query.data.total > query.data.items.length && (
+                <p className="text-xs text-muted-foreground">
+                  Showing the best {query.data.items.length} of {query.data.total} recommendations.
+                </p>
+              )}
+              {authParty.permissions?.includes("trucks.manage") && (
+                <details>
+                  <summary className="cursor-pointer text-sm font-bold">
+                    Preferences per truck
+                  </summary>
+                  <div className="mt-3 grid gap-3 lg:grid-cols-2">
+                    {query.data.trucks.map((truck) => (
+                      <Preferences
+                        key={`${truck.id}:${query.dataUpdatedAt}`}
+                        truck={truck}
+                        onSaved={() => client.invalidateQueries({ queryKey: key })}
+                      />
+                    ))}
+                  </div>
+                </details>
+              )}
+              <button
+                type="button"
+                disabled={query.isFetching}
+                onClick={() => query.refetch()}
+                className="rounded-lg border px-4 py-2 text-sm font-semibold disabled:opacity-50"
+              >
+                Refresh recommendations
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+function Preferences({
+  truck,
+  onSaved,
+}: {
+  truck: { id: string; registration: string; preferences: ReturnLoadPreferences };
+  onSaved: () => void;
+}) {
+  const [value, setValue] = useState(truck.preferences);
+  const mutation = useMutation({
+    mutationFn: () => saveReturnLoadPreferences(truck.id, value),
+    onSuccess: () => {
+      toast.success("Return-load preferences saved");
+      onSaved();
+    },
+    onError: (error) => toast.error("Preferences were not saved", { description: error.message }),
+  });
+  return (
+    <form
+      className="space-y-3 rounded-xl border p-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        mutation.mutate();
+      }}
+    >
+      <h3 className="font-bold">{truck.registration}</h3>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="accent-yellow-500"
+          checked={value.enabled}
+          onChange={(event) => setValue({ ...value, enabled: event.target.checked })}
+        />
+        Suggest return loads
+      </label>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="text-xs">
+          Pickup radius (km) *
+          <input
+            required
+            className="mt-1 w-full rounded-lg border bg-background p-2"
+            type="number"
+            min="1"
+            max="1000"
+            value={value.radiusKm}
+            onChange={(event) => setValue({ ...value, radiusKm: Number(event.target.value) })}
+          />
+        </label>
+        <label className="text-xs">
+          Turnaround (minutes) *
+          <input
+            required
+            className="mt-1 w-full rounded-lg border bg-background p-2"
+            type="number"
+            min="0"
+            max="1440"
+            value={value.turnaroundMinutes}
+            onChange={(event) =>
+              setValue({ ...value, turnaroundMinutes: Number(event.target.value) })
+            }
+          />
+        </label>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        The platform pickup radius remains the upper limit.
+      </p>
+      <div>
+        <p className="mb-1 text-xs">Preferred return destination (optional)</p>
+        <AddressInput
+          value={value.preferredDestination}
+          onSelect={(place) => setValue({ ...value, preferredDestination: place })}
+          onTextEdit={() => setValue({ ...value, preferredDestination: null })}
+        />
+        {value.preferredDestination && (
+          <button
+            className="mt-1 text-xs underline"
+            type="button"
+            onClick={() => setValue({ ...value, preferredDestination: null })}
+          >
+            Clear destination
+          </button>
+        )}
+      </div>
+      <button
+        type="submit"
+        disabled={mutation.isPending}
+        className="rounded-lg bg-signal px-4 py-2 text-sm font-bold text-signal-foreground disabled:opacity-50"
+      >
+        {mutation.isPending ? "Saving…" : "Save preferences"}
+      </button>
+    </form>
+  );
+}

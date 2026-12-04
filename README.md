@@ -139,3 +139,5 @@ For manual testing, use separate sessions for Super Admin, Freight Owner, Transp
 | Passenger Charter | Transporter adds a bus and documents → Super Admin reviews the files and verifies it → Transporter publishes → organiser requests an outbound and return charter → Transporter quotes vehicles and drivers → organiser confirms → Driver accepts and completes each leg. Also check reassignment before departure. |
 
 Record any failed step with the account role, record reference, expected result and displayed error. Use future dates and distinct available drivers for overlapping vehicle allocations.
+
+Return-load planning and its algorithm: [TAMP-RETURN-LOAD-MATCHING.md](docs/TAMP-RETURN-LOAD-MATCHING.md).
