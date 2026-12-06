@@ -21,11 +21,11 @@ async function login(browser: Browser, role: "carrier" | "owner" | "driver" | "o
   return { page, context };
 }
 async function reservations(page: Page, role: "owner" | "carrier") {
-  await page.goto(role === "owner" ? "/owner/offers" : "/transporter/engagements");
+  await page.goto(role === "owner" ? "/owner/offers#return-reservations" : "/transporter/engagements#return-reservations");
   return page.locator("#return-reservations");
 }
 async function propose(page: Page) {
-  await page.goto("/transporter/engagements");
+  await page.goto("/transporter/engagements#return-reservations");
   await page.getByRole("button", { name: /Explore/ }).click();
   const card = page.locator("article").filter({ has: page.getByText("Next load · LD-return", { exact: true }) });
   await expect(card).toBeVisible();
