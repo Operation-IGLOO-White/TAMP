@@ -139,3 +139,106 @@ capacity holds, release on cancellation, stale details and expiry. TypeScript an
 production frontend build passed. Affected agreement checks were rerun after final
 currency/retry hardening. Real provider routing and browser lifecycle remain untested
 for this new phase.
+
+## Phase 4 — shared Dispatch and driver delivery
+
+An agreed plan now has **Validate road route & create Dispatch**. Activation checks
+signed road-provider results for all four ordered stops against the accepted plan;
+estimated straight-line routes cannot activate a journey. Changed or slower routes
+outside the accepted schedule require a fresh review. Each agreement creates at most
+one shared journey, even when activation is retried.
+
+Dispatch assigns an organisation driver and sends an offer. The driver opens
+**My Jobs → Shared jobs**, accepts or declines (with a reason), then starts the trip.
+Existing freight, passenger and shared commitments are checked to prevent assigning
+the same driver to conflicting work. Reassignment is allowed before departure.
+
+Navigation uses the in-app road map to the next stop. While this screen is open,
+foreground GPS updates are sent during the journey. Pickup and delivery handovers
+require a contact name and a GPS fix accurate to 100 metres or better, within 250
+metres of the stop. Stops must be completed in their agreed order. Revision checks
+and retry handling protect against duplicate handovers.
+
+Every shipment has its own waybill, pickup proof, delivery proof and progress:
+0% scheduled, 50% collected and 100% delivered. Delivering the first shipment does
+not complete the second. The journey completes after all four stops. The vehicle
+then becomes available if configured as always available, otherwise offline.
+Customers see only their own shipment details and prices; other customer stops are
+redacted. Drivers do not receive customer prices.
+
+Deployment additionally requires backend migration `w34ab5678c9d`:
+`alembic upgrade head`. The migration was applied only to the isolated local test
+database during implementation. Deploy both repositories together.
+
+At the end of Phase 4, remaining scope included shared-load invoicing/settlement, cancellation after activation,
+background native GPS and browser/device end-to-end verification. Current handover
+proof records a contact name and GPS, rather than a drawn signature. Navigation and
+GPS require network access and location permission.
+
+## Phase 5 — shared shipment billing and manual settlement
+
+Each **delivered shipment** now produces one invoice in the same database
+transaction as its delivery handover. Pickup alone does not create a charge.
+Completing the first shipment invoices only that shipment; the remaining shipment
+continues independently. Database uniqueness and transaction locking prevent a
+retried delivery from generating a second invoice.
+
+The invoice snapshots the accepted shipment rate, origin/destination, waybill,
+delivery-proof reference, VAT calculation and platform fee at issue time. Monetary
+amounts use decimal arithmetic and rounding to cents. Changing load prices later
+does not change an issued invoice. The existing freight VAT convention (15%) and
+configured platform commission apply; shared quotes currently use VAT-inclusive
+ZAR prices.
+
+### Where to find it
+
+- Freight Owner: **Billing → Shared-load billing**.
+- Transporter: **Earnings → Shared-load billing**.
+- Platform administrator: **Finance Control → Shared-load billing**.
+- A delivered shipment's waybill also links to Billing.
+
+Invoices are grouped by shared journey, customer organisation and transporter
+organisation. Each shipment remains a separate invoice inside its group. Two
+customers sharing a vehicle cannot see each other's invoices, addresses, rates or
+payment records. Customers do not receive platform fee or transporter payout
+amounts. Drivers cannot access shared finance. Internal references and
+reconciliation notes are visible only to platform finance administrators.
+
+### Manual finance sequence
+
+1. Deliver the shipment, including its pickup and delivery handovers.
+2. Expand its company/journey group to review the invoice.
+3. An authorised platform finance administrator chooses **Record received payment**,
+   enters an external payment reference and confirms the record: ISSUED → PAID.
+4. If there is an unresolved query, use **Place settlement on hold** and provide a
+   reason. Payment can still be recorded, but payout remains blocked until the
+   administrator explicitly clears the hold.
+5. After checking the external payout, choose **Record transporter payout**:
+   PAID → SETTLED. Each action is audited with actor, time, reference and note.
+6. An unpaid invoice can instead be voided. Paid or settled invoices cannot be
+   voided through this workflow; refunds and credit notes remain future work.
+
+These are reconciliation records for payments made **outside TAMP**. This phase
+does not implement escrow, bank transfers or payment-provider processing. Payout
+for one delivered shipment does not settle another shipment on the same vehicle.
+
+Administrators can use **Reconcile delivered shipments** to create missing invoices
+for journeys completed before this release. It validates both handover proofs and
+skips existing invoices, including voided ones. Repeating it is safe. Rates come
+from the recorded agreement; commission is captured when the invoice is issued.
+
+### Deployment and checks
+
+Deploy frontend and backend together, then run `alembic upgrade head` in the backend
+environment before serving the new version. Migration `x45bc6789d0e` adds
+`shared_invoices`. Only the isolated local test database was migrated during this
+implementation; production was not changed.
+
+Tests cover invoice issuance after each individual delivery, duplicate handover
+retries, customer and driver isolation, immutable invoice prices, VAT cent rounding,
+missing-proof rollback, repeated reconciliation, admin-only settlement, payout
+holds, idempotent finance requests and independent invoice voiding.
+
+Still pending: refunds/credit notes, automatic payment integrations and shared
+journey cancellation after activation. Browser/device verification is separate
+from the backend integration suite and production frontend build.

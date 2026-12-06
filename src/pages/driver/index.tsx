@@ -1,3 +1,4 @@
+import { SharedDriverJobs } from "@/components/tamp/SharedJourneyViews";
 import {
   CheckCircle2,
   ChevronDown,
@@ -300,6 +301,10 @@ function DriverJobs() {
   // Selected job drives the map + tracking panel; default to the first visible.
   const selected = (selectedId && jobs.find((j) => j.trip.id === selectedId)) || visible[0] || null;
 
+  if (me.role === "DRIVER" && searchParams.get("shared") === "1") {
+    return <AppShell><div className="mx-auto w-full max-w-5xl space-y-4 p-4 sm:p-6"><h1 className="text-xl font-bold">My shared jobs</h1><div className="flex gap-2"><button onClick={()=>setSearchParams({})} className="rounded-xl border border-border px-4 py-2">Freight jobs</button><button onClick={()=>setSearchParams({charter:"1"})} className="rounded-xl border border-border px-4 py-2">Charter jobs</button><span className="rounded-xl bg-signal px-4 py-2 text-black">Shared jobs</span></div><SharedDriverJobs /></div></AppShell>;
+  }
+
   if (me.role === "DRIVER" && searchParams.get("charter") === "1") {
     return <AppShell>
       <div className="mx-auto grid w-full max-w-6xl gap-4 p-4 sm:p-6">
@@ -307,7 +312,7 @@ function DriverJobs() {
         <div className="flex flex-wrap gap-2">
           <button type="button" className="rounded-lg border border-border px-3 py-2 text-sm font-semibold"
             onClick={() => setSearchParams({})}>Freight jobs</button>
-          <span aria-current="page" className="rounded-lg bg-signal px-3 py-2 text-sm font-semibold text-signal-foreground">Charter jobs</span>
+          <span aria-current="page" className="rounded-lg bg-signal px-3 py-2 text-sm font-semibold text-signal-foreground">Charter jobs</span><button className="rounded-lg border border-border px-3 py-2 text-sm font-semibold" onClick={()=>setSearchParams({shared:"1"})}>Shared jobs</button>
         </div>
         <CharterDriverJobs />
       </div>
@@ -352,6 +357,7 @@ function DriverJobs() {
               <span aria-current="page" className="rounded-lg bg-signal px-3 py-2 text-sm font-semibold text-signal-foreground">Freight jobs</span>
               <button type="button" className="rounded-lg border border-border px-3 py-2 text-sm font-semibold"
                 onClick={() => setSearchParams({ charter: "1" })}>Charter jobs</button>
+              <button type="button" className="rounded-lg border border-border px-3 py-2 text-sm font-semibold" onClick={()=>setSearchParams({shared:"1"})}>Shared jobs</button>
             </div>}
             {activeTripIds.length > 0 && locationSharing.error && (
               <div className="mb-3 rounded-lg border border-danger/25 bg-danger/10 px-3 py-2 text-xs text-danger">

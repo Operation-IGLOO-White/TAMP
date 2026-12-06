@@ -1,3 +1,5 @@
+import { SharedDispatchCard, sharedQueue } from "@/components/tamp/SharedJourneyViews";
+import { useSharedJourneys } from "@/fns/shared-journeys";
 import { useSearchParams } from "react-router-dom";
 import { ReturnLoadTimeline } from "@/components/tamp/ReturnLoadTimeline";
 import { trpc } from "@/lib/trpc";
@@ -31,6 +33,8 @@ const queues: Record<Queue, { title: string; hint: string; style: string }> = {
 export default function DispatchPage() {
   const [params, setParams] = useSearchParams();
   const focusedTrip = params.get("tripId");
+  const sharedQuery=useSharedJourneys();
+  const sharedJobs=(sharedQuery.data??[]).filter(job=>job.isTransporter&&job.status!=="COMPLETED");
   const tamp = useTamp();
   const { me, authParty, trips, matches, loads, trucks, parties, dispatches, updateDispatch } = tamp;
   const carrierMode = authParty?.permissions?.includes("dispatch.manage") ?? false;
@@ -100,7 +104,7 @@ export default function DispatchPage() {
 
   const driverConflicts = useMemo(() => conflicts(jobs, "driver"), [jobs]);
   const truckConflicts = useMemo(() => conflicts(jobs, "truck"), [jobs]);
-  const workingDrivers = new Set(jobs.filter((j) => j.assignment?.status === "ACCEPTED").map((j) => j.assignment!.driverId));
+  const workingDrivers = new Set([...jobs.filter((j) => j.assignment?.status === "ACCEPTED").map((j) => j.assignment!.driverId), ...sharedJobs.flatMap(job => job.driverId ? [job.driverId] : [])]);
   const usedTrucks = new Set(jobs.map((j) => j.truck.id));
 
   const act = async (tripId: string, action: "ASSIGN" | "ACCEPT" | "DECLINE" | "CANCEL", driverEmail?: string) => {
@@ -173,15 +177,15 @@ export default function DispatchPage() {
   const counts = (queue: Queue) => jobs.filter((j) => queueFor(j) === queue).length + passengerRows.filter((item) => item.queue === queue).length;
   return <AppShell>
     <PageHeader title="Dispatch Control Centre" actions={
-      <button onClick={() => { void refetch(); void passengerBookings.refetch(); }} disabled={isFetching} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-bold hover:border-signal disabled:opacity-50">
+      <button onClick={() => { void refetch(); void passengerBookings.refetch(); void sharedQuery.refetch(); }} disabled={isFetching} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-bold hover:border-signal disabled:opacity-50">
         <RefreshCw className={`size-4 ${isFetching ? "animate-spin" : ""}`} /> Refresh
       </button>} />
     <main className="space-y-5 bg-background p-4 sm:p-6">
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Metric label="Operational jobs" hint="Confirmed jobs in this workspace" value={jobs.length + passengerRows.length} icon={Route} />
-        <Metric label="Needs driver" hint="Assign a driver before pickup" value={counts("NEEDS_DRIVER")} icon={UserPlus} alert />
-        <Metric label="Awaiting response" hint="Waiting for the driver to accept" value={counts("OFFERED")} icon={Clock3} />
-        <Metric label="Ready" hint="Driver has accepted the assignment" value={counts("ACCEPTED")} icon={CheckCircle2} />
+        <Metric label="Operational jobs" hint="Confirmed jobs in this workspace" value={jobs.length + passengerRows.length + sharedJobs.length} icon={Route} />
+        <Metric label="Needs driver" hint="Assign a driver before pickup" value={counts("NEEDS_DRIVER") + sharedJobs.filter(job=>sharedQueue(job)==="NEEDS_DRIVER").length} icon={UserPlus} alert />
+        <Metric label="Awaiting response" hint="Waiting for the driver to accept" value={counts("OFFERED") + sharedJobs.filter(job=>sharedQueue(job)==="OFFERED").length} icon={Clock3} />
+        <Metric label="Ready" hint="Driver has accepted the assignment" value={counts("ACCEPTED") + sharedJobs.filter(job=>sharedQueue(job)==="ACCEPTED").length} icon={CheckCircle2} />
         <Metric label="Conflicts" hint="Overlapping driver or truck schedules" value={new Set([...driverConflicts, ...truckConflicts]).size} icon={AlertTriangle} alert />
       </section>
 
@@ -210,8 +214,8 @@ export default function DispatchPage() {
           />
           <Schedule jobs={jobs} />
           <div className="grid gap-4 xl:grid-cols-2 2xl:grid-cols-4">
-            {(Object.keys(queues) as Queue[]).map((queue) => <QueueColumn key={queue} extraCount={passengerVisible.filter((item) => item.queue === queue).length}
-              passengerCards={passengerVisible.filter((item) => item.queue === queue).map(({ booking, vehicle, assignment }) =>
+            {(Object.keys(queues) as Queue[]).map((queue) => <QueueColumn key={queue} extraCount={passengerVisible.filter((item) => item.queue === queue).length + sharedJobs.filter(job=>sharedQueue(job)===queue).length}
+              passengerCards={<><>{sharedJobs.filter(job=>sharedQueue(job)===queue).map(job=><SharedDispatchCard key={job.id} job={job} drivers={drivers.map(driver=>({id:driver.id,name:driver.contactName ?? driver.email}))}/>)}</>{passengerVisible.filter((item) => item.queue === queue).map(({ booking, vehicle, assignment }) =>
                 <article key={booking.id + vehicle.id} className="overflow-hidden rounded-xl border border-border bg-card shadow-sm transition hover:shadow-md">
                   <button type="button" className="w-full p-3 text-left" onClick={() => setExpanded(expanded === booking.id + vehicle.id ? null : booking.id + vehicle.id)}>
                     <div className="flex items-start justify-between gap-2">
@@ -232,7 +236,7 @@ export default function DispatchPage() {
                     {assignment?.canReassign && <ReassignCharterDriver compact bookingId={booking.id} vehicleId={vehicle.id} registration={vehicle.registration}
                       onSaved={async () => { await passengerBookings.refetch(); }} />}
                   </div>}
-                </article>)}
+                </article>)}</>}
               queue={queue} jobs={visible.filter((j) => queueFor(j) === queue)} allJobs={jobs} drivers={drivers} members={members} parties={parties} documentsByDriver={documentsByDriver} emails={emails} notes={notes} setEmails={setEmails} setNotes={setNotes} busy={busy} expanded={expanded} setExpanded={setExpanded} driverConflicts={driverConflicts} truckConflicts={truckConflicts} act={act} />)}
           </div>
         </div>

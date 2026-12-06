@@ -1,3 +1,5 @@
+import { SharedShipmentHistory } from "@/components/tamp/SharedJourneyViews";
+import { useSharedJourneys } from "@/fns/shared-journeys";
 import { trpc } from "@/lib/trpc";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
@@ -131,6 +133,8 @@ function LoadDetail() {
   const [selectedAllocationMatchId, setSelectedAllocationMatchId] = useState<string | null>(null);
 
   const load = loads.find((l) => l.id === loadId);
+  const sharedJourneys = useSharedJourneys();
+  const isSharedJourney = sharedJourneys.data?.some(job => job.allocations.some(item => item.loadId === loadId));
   const assetMove = !!load?.assetMoveId;
   const assetWorkspace = useQuery({
     queryKey: ["asset-hire", authParty?.id, authParty?.activeOrganisationId],
@@ -214,6 +218,8 @@ function LoadDetail() {
       </AppShell>
     );
   }
+
+  if (isSharedJourney) return <AppShell><main className="space-y-4 p-4 sm:p-6"><a href="/owner/board" className="text-sm font-bold text-signal">← Back to board</a><h1 className="text-xl font-bold">Shared shipment</h1><SharedShipmentHistory loadId={load.id}/></main></AppShell>;
 
   const status = displayStatusForLoad(load, matches, trips, disputes);
 

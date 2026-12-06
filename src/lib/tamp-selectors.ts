@@ -39,6 +39,11 @@ export type NotifTarget =
       kind: "route";
       to:
         | `/transporter/dispatch?tripId=${string}`
+        | "/transporter/dispatch"
+        | "/owner/billing#shared-invoices"
+        | "/transporter/earnings#shared-invoices"
+        | "/admin/finance#shared-invoices"
+        | "/driver?shared=1"
         | "/owner/offers#shared-agreements"
         | "/transporter/engagements#shared-agreements"
         | "/owner/offers#return-reservations"
@@ -81,6 +86,8 @@ export function notificationTarget(
   n: Pick<Notification, "subjectType" | "subjectId">,
   data: { matches: Match[]; trips: Trip[]; disputes: Dispute[] },
 ): NotifTarget {
+  if (n.subjectType === "SHARED_INVOICE") return {kind:"route",to:role === "ADMIN" ? "/admin/finance#shared-invoices" : role === "TRANSPORTER" ? "/transporter/earnings#shared-invoices" : "/owner/billing#shared-invoices"};
+  if (n.subjectType === "SHARED_JOURNEY") return {kind:"route",to:role === "DRIVER" ? "/driver?shared=1" : "/transporter/dispatch"};
   if (n.subjectType === "SHARED_LOAD") {
     return {kind:"route",to:role === "FREIGHT_OWNER" ? "/owner/offers#shared-agreements" : "/transporter/engagements#shared-agreements"};
   }

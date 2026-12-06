@@ -1,3 +1,4 @@
+import { SharedShipmentHistory } from "./SharedJourneyViews";
 import { useId } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { SharedLoadAgreements } from "./SharedLoadAgreements";
@@ -43,7 +44,7 @@ export function LoadPlanningTabs({ transporter = false }: { transporter?: boolea
     </div>
     {tabs.map((tab, index) => <div key={tab.key} role="tabpanel" id={`${id}-panel-${tab.key}`}
       aria-labelledby={`${id}-tab-${tab.key}`} hidden={selected !== index} tabIndex={0}>
-      {tab.key === "shared-loads" ? <SharedLoadRecommendations /> : tab.key === "shared-agreements" ? <SharedLoadAgreements /> : transporter ? <ReturnLoadRecommendations /> : <ReturnLoadReservations />}
+      {tab.key === "shared-loads" ? <SharedLoadRecommendations /> : tab.key === "shared-agreements" ? <div className="space-y-4"><SharedLoadAgreements /><SharedShipmentHistory /></div> : transporter ? <ReturnLoadRecommendations /> : <ReturnLoadReservations />}
     </div>)}
   </section>;
 }

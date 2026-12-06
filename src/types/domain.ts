@@ -368,7 +368,7 @@ export interface AuditEvent {
   eventType: string;
   actorId: UUID;
   actorRole: Role | "SYSTEM";
-  subjectType: "SHARED_LOAD" | "RETURN_RESERVATION" | "RETURN_DISPATCH" | "CHARTER_JOB" | "CHARTER_BOOKING" | "ASSET_HIRE" | "LOAD" | "TRUCK" | "MATCH" | "TRIP" | "USER" | "DISPUTE" | "INVOICE";
+  subjectType: "SHARED_JOURNEY" | "SHARED_INVOICE" | "SHARED_LOAD" | "RETURN_RESERVATION" | "RETURN_DISPATCH" | "CHARTER_JOB" | "CHARTER_BOOKING" | "ASSET_HIRE" | "LOAD" | "TRUCK" | "MATCH" | "TRIP" | "USER" | "DISPUTE" | "INVOICE";
   subjectId: UUID;
   summary: string;
   before?: Record<string, unknown>;
