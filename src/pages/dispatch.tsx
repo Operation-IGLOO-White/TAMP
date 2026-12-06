@@ -1,3 +1,5 @@
+import { useSearchParams } from "react-router-dom";
+import { ReturnLoadTimeline } from "@/components/tamp/ReturnLoadTimeline";
 import { trpc } from "@/lib/trpc";
 import { charterVehicleComplete } from "@/lib/charter-assignment";
 import { ReassignCharterDriver, type Booking } from "@/components/tamp/CharterBookings";
@@ -27,6 +29,8 @@ const queues: Record<Queue, { title: string; hint: string; style: string }> = {
 };
 
 export default function DispatchPage() {
+  const [params, setParams] = useSearchParams();
+  const focusedTrip = params.get("tripId");
   const tamp = useTamp();
   const { me, authParty, trips, matches, loads, trucks, parties, dispatches, updateDispatch } = tamp;
   const carrierMode = authParty?.permissions?.includes("dispatch.manage") ?? false;
@@ -84,6 +88,7 @@ export default function DispatchPage() {
     const week = new Date(today); week.setDate(today.getDate() + 7);
     const needle = query.trim().toLowerCase();
     return jobs.filter((job) => {
+      if (focusedTrip) return job.trip.id === focusedTrip;
       const pickup = new Date(job.load.pickupWindow.from);
       const inRange = range === "ALL" || (range === "TODAY" ? pickup >= today && pickup < tomorrow : pickup >= today && pickup < week);
       if (!inRange) return false;
@@ -91,7 +96,7 @@ export default function DispatchPage() {
       const driver = findDriver(job.assignment?.driverId, members, parties);
       return [job.load.reference, job.load.id, job.trip.id, job.truck.registration, job.load.origin.label, job.load.destination.label, driver?.contactName].filter(Boolean).join(" ").toLowerCase().includes(needle);
     });
-  }, [jobs, members, parties, query, range]);
+  }, [jobs, members, parties, query, range, focusedTrip]);
 
   const driverConflicts = useMemo(() => conflicts(jobs, "driver"), [jobs]);
   const truckConflicts = useMemo(() => conflicts(jobs, "truck"), [jobs]);
@@ -180,6 +185,8 @@ export default function DispatchPage() {
         <Metric label="Conflicts" hint="Overlapping driver or truck schedules" value={new Set([...driverConflicts, ...truckConflicts]).size} icon={AlertTriangle} alert />
       </section>
 
+      {focusedTrip && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-signal/40 bg-signal/5 p-3 text-sm"><span>Showing the selected next job{visible.length ? "." : " — it may have completed or is still synchronising."}</span><button type="button" className="font-bold text-signal" onClick={() => setParams(previous => { const next = new URLSearchParams(previous); next.delete("tripId"); return next; })}>Show all jobs</button></div>}
+      <ReturnLoadTimeline />
       <section className="grid gap-5 2xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0 space-y-4">
           <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3 shadow-sm lg:flex-row">

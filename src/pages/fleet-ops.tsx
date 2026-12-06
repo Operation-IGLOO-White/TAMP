@@ -1,3 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
+import { getReturnReservations } from "@/fns/return-loads";
+import { ReturnLoadTimeline } from "@/components/tamp/ReturnLoadTimeline";
 
 import { AlertTriangle, ArrowRight, CalendarRange, CheckCircle2, ClipboardCheck, Coins, Fuel, Plus, ShieldCheck, TrendingUp, Wrench } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -125,6 +128,13 @@ function AvailabilityTab({
   matches: ReturnType<typeof useTamp>["matches"];
   onUpdate: ReturnType<typeof useTamp>["updateTruck"];
 }) {
+  const { authParty } = useTamp();
+  const futureReservations = useQuery({
+    queryKey: ["return-reservations", authParty?.id, authParty?.activeOrganisationId],
+    queryFn: getReturnReservations,
+    enabled: Boolean(authParty?.permissions?.includes("matches.read")),
+    refetchInterval: 30_000,
+  });
   const days = useMemo(
     () => Array.from({ length: 14 }, (_, index) => {
       const date = new Date();
@@ -144,6 +154,8 @@ function AvailabilityTab({
   }, [matches, trips]);
 
   const stateFor = (truck: (typeof trucks)[number], date: Date) => {
+    const dayKey = (value: Date) => value.toLocaleDateString("en-CA", { timeZone: "Africa/Johannesburg" });
+    if (futureReservations.data?.some(r => r.truckId === truck.id && r.status === "RESERVED" && dayKey(new Date(r.planning.pickupWindow.from)) <= dayKey(date) && dayKey(new Date(r.commercialTerms?.load.deliveryBy ?? r.planning.pickupWindow.to)) >= dayKey(date))) return "RETURN_RESERVED";
     if (activeTruckIds.has(truck.id) || ["RESERVED", "ON_TRIP"].includes(truck.status)) return "BOOKED";
     if (["OFFLINE", "EXPIRED"].includes(truck.status)) return "OFFLINE";
     if (truck.alwaysAvailable) return "AVAILABLE";
@@ -154,6 +166,7 @@ function AvailabilityTab({
   };
 
   return <div className="space-y-4">
+    <ReturnLoadTimeline />
     <div className="grid gap-3 sm:grid-cols-4">
       <Stat label="Available now" value={String(trucks.filter((truck) => truck.status === "AVAILABLE").length)} />
       <Stat label="Always available" value={String(trucks.filter((truck) => truck.alwaysAvailable).length)} />
@@ -167,10 +180,10 @@ function AvailabilityTab({
     <div className="overflow-x-auto rounded-xl border border-border">
       <table className="min-w-[1050px] w-full text-xs">
         <thead><tr className="border-b border-border bg-graphite/60"><th className="sticky left-0 z-10 bg-graphite px-4 py-3 text-left">Vehicle</th>{days.map((day) => <th key={day.toISOString()} className="min-w-14 px-2 py-3 text-center"><span className="block text-[9px] uppercase text-muted-foreground">{day.toLocaleDateString("en-ZA", { weekday: "short" })}</span>{day.getDate()}</th>)}<th className="px-3 py-3 text-right">Action</th></tr></thead>
-        <tbody className="divide-y divide-border">{trucks.map((truck) => <tr key={truck.id}><td className="sticky left-0 z-10 bg-background px-4 py-3"><span className="font-mono font-bold">{truck.registration}</span><span className="block text-[10px] text-muted-foreground">{truck.alwaysAvailable ? "Always available" : `${new Date(truck.availableFrom).toLocaleDateString("en-ZA")} – ${new Date(truck.availableTo).toLocaleDateString("en-ZA")}`}</span></td>{days.map((day) => { const state = stateFor(truck, day); return <td key={day.toISOString()} className="px-1 py-3"><span title={state.toLowerCase()} className={`mx-auto block h-7 w-7 rounded-md border ${state === "AVAILABLE" ? "border-positive/40 bg-positive/20" : state === "BOOKED" ? "border-signal/50 bg-signal/30" : state === "OFFLINE" ? "border-danger/40 bg-danger/15" : "border-border bg-steel/30"}`} /></td>; })}<td className="px-3 py-3 text-right"><button disabled={activeTruckIds.has(truck.id)} onClick={() => void onUpdate(truck.id, truck.status === "OFFLINE" ? { status: "AVAILABLE" } : { availableTo: new Date(new Date(truck.availableTo).getTime() + 7 * 864e5).toISOString() })} className="rounded-md border border-border px-2.5 py-1.5 text-[10px] font-bold uppercase hover:border-signal disabled:opacity-40">{truck.status === "OFFLINE" ? "Set available" : "+7 days"}</button></td></tr>)}</tbody>
+        <tbody className="divide-y divide-border">{trucks.map((truck) => <tr key={truck.id}><td className="sticky left-0 z-10 bg-background px-4 py-3"><span className="font-mono font-bold">{truck.registration}</span><span className="block text-[10px] text-muted-foreground">{truck.alwaysAvailable ? "Always available" : `${new Date(truck.availableFrom).toLocaleDateString("en-ZA")} – ${new Date(truck.availableTo).toLocaleDateString("en-ZA")}`}</span></td>{days.map((day) => { const state = stateFor(truck, day); return <td key={day.toISOString()} className="px-1 py-3"><span title={state.replaceAll("_", " ").toLowerCase()} className={`mx-auto block h-7 w-7 rounded-md border ${state === "RETURN_RESERVED" ? "border-signal bg-signal ring-2 ring-signal/20" : state === "AVAILABLE" ? "border-positive/40 bg-positive/20" : state === "BOOKED" ? "border-signal/50 bg-signal/30" : state === "OFFLINE" ? "border-danger/40 bg-danger/15" : "border-border bg-steel/30"}`} /></td>; })}<td className="px-3 py-3 text-right"><button disabled={activeTruckIds.has(truck.id)} onClick={() => void onUpdate(truck.id, truck.status === "OFFLINE" ? { status: "AVAILABLE" } : { availableTo: new Date(new Date(truck.availableTo).getTime() + 7 * 864e5).toISOString() })} className="rounded-md border border-border px-2.5 py-1.5 text-[10px] font-bold uppercase hover:border-signal disabled:opacity-40">{truck.status === "OFFLINE" ? "Set available" : "+7 days"}</button></td></tr>)}</tbody>
       </table>
     </div>
-    <div className="flex flex-wrap gap-4 text-[10px] uppercase tracking-wide text-muted-foreground"><Legend tone="bg-positive/20 border-positive/40" label="Available" /><Legend tone="bg-signal/30 border-signal/50" label="Committed" /><Legend tone="bg-danger/15 border-danger/40" label="Offline" /><Legend tone="bg-steel/30 border-border" label="Outside window" /></div>
+    <div className="flex flex-wrap gap-4 text-[10px] uppercase tracking-wide text-muted-foreground"><Legend tone="bg-positive/20 border-positive/40" label="Available" /><Legend tone="bg-signal/30 border-signal/50" label="Committed" /><Legend tone="bg-signal border-signal" label="Approved return load" /><Legend tone="bg-danger/15 border-danger/40" label="Offline" /><Legend tone="bg-steel/30 border-border" label="Outside window" /></div>
   </div>;
 }
 

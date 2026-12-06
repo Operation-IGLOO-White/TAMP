@@ -192,3 +192,35 @@ The saved tests cover unchanged current work, two-party approval, exact approved
 ### Remaining extensions
 
 Provider-verified road travel times and traffic-aware turnaround estimates can replace the planning assumptions. Email/push delivery, a multi-leg route calendar and accepting several chained future trips remain separate enhancements. This release deliberately allows only one future reservation per truck.
+
+### Dispatch timeline and availability calendar
+
+Dispatch and Fleet Management → Availability now share a **Current → next job** panel.
+Each reservation shows the current delivery, turnaround and empty travel, and the next
+pickup window. Expand/collapse keeps the workspace compact. Times are SAST with AM/PM.
+
+Readiness is deliberately separate from reservation approval:
+- **Awaiting approval**: Freight Owner has not approved the future request.
+- **Reserved**: approved, but current delivery still needs to finish.
+- **At risk**: projected arrival misses pickup close, or current work has an operational alert.
+- **Needs review**: backend invalidated the reservation, or reliable current-trip data is absent.
+- **Needs driver / Awaiting driver**: the next trip exists but assignment is incomplete.
+- **Ready for dispatch**: the next trip exists and its driver accepted.
+
+The warning uses the later of current delivery deadline and ETA, plus frozen turnaround
+and estimated empty driving time. It never treats an intermediate pickup ETA as an earlier
+completion. After completion, the recorded completion event is used. The shortfall is
+`ceil((estimated arrival - pickup close) / one minute)`. These are planning estimates,
+not traffic-aware routing or permission to dispatch. Server checks remain authoritative.
+Approved return commitments are highlighted on their pickup-through-delivery dates in the
+14-day calendar. Requests awaiting approval do not hold calendar capacity.
+
+**Replacement workflow:** use “Arrange replacement” on the reservation. Cancel with a reason,
+then use Engagements to request an eligible replacement. The previous slot is released on
+cancellation. A replacement needs fresh Freight Owner approval; there is no automatic transfer
+of consent or atomic vehicle swap. The current trip remains unchanged. Vehicles without
+return recommendations require the standard load-matching workflow.
+
+The next-job Dispatch link focuses the operational queue on that trip, with a “Show all jobs”
+action. The vehicle link opens its profile and current-job details. Completed return trips
+leave the upcoming timeline and remain in reservation/trip history.

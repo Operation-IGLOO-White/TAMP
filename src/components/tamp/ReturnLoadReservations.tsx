@@ -167,11 +167,25 @@ function Reservation({
   const [agreed, setAgreed] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
+  const [replacing, setReplacing] = useState(false);
   const mutation = useMutation({
     mutationFn: (action: "approve" | "cancel") => respondReturnReservation(item, action, reason),
     onSuccess: (result) => {
       toast.success(
         result.status === "RESERVED" ? "Return load reserved" : "Return-load reservation cancelled",
+        replacing
+          ? {
+              description:
+                "Open Engagements to request an eligible replacement. Fresh Freight Owner approval is required.",
+              duration: 12000,
+              action: {
+                label: "Open Engagements",
+                onClick: () => {
+                  window.location.assign("/transporter/engagements");
+                },
+              },
+            }
+          : undefined,
       );
       onSaved();
     },
@@ -268,6 +282,33 @@ function Reservation({
           >
             Cancel reservation
           </button>
+          {!item.incoming && (
+            <button
+              type="button"
+              onClick={() => {
+                setReplacing(true);
+                setCancelling(true);
+              }}
+              className="ml-4 text-sm font-semibold text-signal"
+            >
+              Arrange replacement
+            </button>
+          )}
+          {replacing && (
+            <p className="mt-2 rounded-lg bg-signal/10 p-3 text-sm">
+              Cancel this reservation with a reason, then open Engagements to select an eligible
+              replacement. The load slot is released on cancellation. The replacement needs a new
+              request and Freight Owner approval; no truck is substituted automatically.
+            </p>
+          )}
+          {replacing && mutation.isSuccess && (
+            <Link
+              to="/transporter/engagements"
+              className="mt-2 inline-block rounded-lg bg-signal px-4 py-2 text-sm font-bold text-signal-foreground"
+            >
+              Find a replacement in Engagements
+            </Link>
+          )}
           {cancelling && (
             <form
               className="mt-2 flex flex-wrap gap-2"

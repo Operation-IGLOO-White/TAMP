@@ -71,6 +71,8 @@ export interface ReturnReservation {
   incoming: boolean;
   termsHash: string;
   activatedTripId?: string;
+  preferences?: ReturnLoadPreferences;
+  commercialTerms?: { load: { deliveryBy?: string } };
   planning: ReturnLoadRecommendation;
   history: { event: string; at: string; detail: string }[];
 }
