@@ -1,3 +1,4 @@
+import { SharedLoadAgreements } from "@/components/tamp/SharedLoadAgreements";
 import { ReturnLoadReservations } from "@/components/tamp/ReturnLoadReservations";
 import { useMemo, useState } from "react";
 import { CalendarClock, CheckSquare, Eye, MapPin, PackageOpen, Search, ShieldCheck, Star, Truck, XCircle } from "lucide-react";
@@ -62,6 +63,7 @@ export default function OwnerOffers() {
   return <AppShell>
     <PageHeader title="Matches & Offers" />
     <div className="space-y-5 p-4 sm:p-6">
+      <SharedLoadAgreements />
       <ReturnLoadReservations />
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Summary label="Pending opportunities" value={pendingCandidates.length} icon={Truck} />

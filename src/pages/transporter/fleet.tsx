@@ -249,6 +249,7 @@ function TruckCard({
     location: truck.currentLocation as Place,
     availableFrom: dateInputValue(truck.availableFrom),
     availableTo: dateInputValue(truck.availableTo),
+    allowLoadSharing: truck.allowLoadSharing ?? false,
     alwaysAvailable: truck.alwaysAvailable ?? false,
     capacityKg: truck.payloadCapacityKg,
     lengthM: truck.transportDimensions?.lengthM ?? 0,
@@ -280,6 +281,7 @@ function TruckCard({
     if (dimensions.some(Boolean) && !dimensions.every((value) => value > 0))
       return setEditError("Enter length, width and height together.");
     if (!form.registration.trim()) return setEditError("Registration is required.");
+    if (form.allowLoadSharing && (!Number.isFinite(form.volumeCapacityM3) || form.volumeCapacityM3 <= 0)) return setEditError("Enter cargo volume capacity before allowing shared loads.");
     if (!form.licenceNumber.trim()) return setEditError("Vehicle licence number is required.");
     if (!form.licenceExpiry) return setEditError("Vehicle licence expiry date is required.");
     if (!form.location?.label?.trim()) return setEditError("Select the truck's current location.");
@@ -322,6 +324,7 @@ function TruckCard({
       availableTo: form.alwaysAvailable
         ? new Date("2100-12-31T23:59:59Z").toISOString()
         : southAfricaDateTime(form.availableTo, true),
+      allowLoadSharing: form.allowLoadSharing,
       alwaysAvailable: form.alwaysAvailable,
       ...(form.vin.trim() ? { vin: form.vin.trim().toUpperCase() } : {}),
       ...(form.make.trim() ? { make: form.make.trim() } : {}),
@@ -452,7 +455,7 @@ function TruckCard({
               className={inputCls}
             />
           </Field>
-          <Field label="Volume capacity (m³)">
+          <label className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm"><input type="checkbox" checked={form.allowLoadSharing} onChange={(e) => setForm({ ...form, allowLoadSharing: e.target.checked })} className="size-4 accent-[var(--signal)]" /><span>Allow compatible shared loads<span className="block text-xs text-muted-foreground">Requires cargo volume and separate shared-journey approval.</span></span></label><Field label="Volume capacity (m³)">
             <input type="number" min={0} value={form.volumeCapacityM3} onChange={(e) => setForm({ ...form, volumeCapacityM3: Number(e.target.value) })} className={inputCls} />
           </Field>
           {(["lengthM", "widthM", "heightM"] as const).map((axis) => (
@@ -633,6 +636,7 @@ function AddTruckForm({
     year: new Date().getFullYear(),
     licenceNumber: "",
     licenceExpiry: "",
+    allowLoadSharing: false,
     alwaysAvailable: false,
   });
   const [photos, setPhotos] = useState<Record<string, { file: File; url: string }>>({});
@@ -679,6 +683,7 @@ function AddTruckForm({
     if (form.availableTo < form.availableFrom) {
       return setErr("Availability end date cannot be before the start date.");
     }
+    if (form.allowLoadSharing && (!Number.isFinite(form.volumeCapacityM3) || form.volumeCapacityM3 <= 0)) return setErr("Enter cargo volume capacity before allowing shared loads.");
     if (!form.licenceNumber.trim()) return setErr("Enter the vehicle licence number.");
     if (!form.licenceExpiry) return setErr("Select the vehicle licence expiry date.");
     const missingPhotos = TRUCK_PHOTOS.filter((p) => !photos[p]);
@@ -726,7 +731,8 @@ function AddTruckForm({
         availableTo: form.alwaysAvailable
           ? new Date("2100-12-31T23:59:59Z").toISOString()
           : southAfricaDateTime(form.availableTo, true),
-        alwaysAvailable: form.alwaysAvailable,
+        allowLoadSharing: form.allowLoadSharing,
+      alwaysAvailable: form.alwaysAvailable,
         preferredLanes: form.preferredDestination
           ? [{
               origin: form.location.label,
@@ -856,7 +862,7 @@ function AddTruckForm({
             className={inputCls}
           />
         </Field>
-        <Field label="Volume capacity (m³) (optional)">
+        <label className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm"><input type="checkbox" checked={form.allowLoadSharing} onChange={(e) => setForm({ ...form, allowLoadSharing: e.target.checked })} className="size-4 accent-[var(--signal)]" /><span>Allow compatible shared loads<span className="block text-xs text-muted-foreground">Shared journeys require separate approval.</span></span></label><Field label="Volume capacity (m³) (optional)">
           <input
             type="number"
             min={1}

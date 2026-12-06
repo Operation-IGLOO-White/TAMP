@@ -39,6 +39,8 @@ export type NotifTarget =
       kind: "route";
       to:
         | `/transporter/dispatch?tripId=${string}`
+        | "/owner/offers#shared-agreements"
+        | "/transporter/engagements#shared-agreements"
         | "/owner/offers#return-reservations"
         | "/transporter/engagements#return-reservations"
         | `/passenger-charter?booking=${string}`
@@ -79,6 +81,9 @@ export function notificationTarget(
   n: Pick<Notification, "subjectType" | "subjectId">,
   data: { matches: Match[]; trips: Trip[]; disputes: Dispute[] },
 ): NotifTarget {
+  if (n.subjectType === "SHARED_LOAD") {
+    return {kind:"route",to:role === "FREIGHT_OWNER" ? "/owner/offers#shared-agreements" : "/transporter/engagements#shared-agreements"};
+  }
   if (n.subjectType === "RETURN_RESERVATION") {
     return {
       kind: "route",

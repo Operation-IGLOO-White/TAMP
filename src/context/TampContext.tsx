@@ -159,6 +159,7 @@ interface NewPartyInput {
 }
 
 interface NewTruckInput {
+  allowLoadSharing?: boolean;
   transportDimensions?: Exclude<TruckPosting["transportDimensions"], undefined>;
   transporterId: string;
   driverId?: string | undefined;

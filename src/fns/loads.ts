@@ -6,6 +6,8 @@ import type { CargoType, Load, Place } from "@/types/domain";
 export const listLoads = (): Promise<Load[]> => trpc.query("loads.list");
 
 export interface CreateLoadInput {
+  transportMode?: "DEDICATED" | "SHARED";
+  sharingRestrictions?: string;
   ownerId: string;
   cargoType: CargoType;
   weightKg: number;

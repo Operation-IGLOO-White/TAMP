@@ -79,6 +79,8 @@ export interface Place {
 }
 
 export interface Load {
+  transportMode?: "DEDICATED" | "SHARED";
+  sharingRestrictions?: string;
   assetMoveId?: string;
   transportDimensions?: { lengthM: number; widthM: number; heightM: number };
   id: UUID; // display ref: LD-0142
@@ -139,6 +141,7 @@ export interface LoadStop {
 }
 
 export interface TruckPosting {
+  allowLoadSharing?: boolean;
   vehicleId?: UUID;
   licenceNumber?: string;
   licenceExpiry?: string | undefined;
@@ -365,7 +368,7 @@ export interface AuditEvent {
   eventType: string;
   actorId: UUID;
   actorRole: Role | "SYSTEM";
-  subjectType: "RETURN_RESERVATION" | "RETURN_DISPATCH" | "CHARTER_JOB" | "CHARTER_BOOKING" | "ASSET_HIRE" | "LOAD" | "TRUCK" | "MATCH" | "TRIP" | "USER" | "DISPUTE" | "INVOICE";
+  subjectType: "SHARED_LOAD" | "RETURN_RESERVATION" | "RETURN_DISPATCH" | "CHARTER_JOB" | "CHARTER_BOOKING" | "ASSET_HIRE" | "LOAD" | "TRUCK" | "MATCH" | "TRIP" | "USER" | "DISPUTE" | "INVOICE";
   subjectId: UUID;
   summary: string;
   before?: Record<string, unknown>;

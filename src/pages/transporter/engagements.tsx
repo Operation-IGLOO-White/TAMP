@@ -1,3 +1,5 @@
+import { SharedLoadAgreements } from "@/components/tamp/SharedLoadAgreements";
+import { SharedLoadRecommendations } from "@/components/tamp/SharedLoadRecommendations";
 import { ReturnLoadRecommendations } from "@/components/tamp/ReturnLoadRecommendations";
 import { useCharterEngagements } from "@/lib/use-charter-engagements";
 import { useSearchParams } from "react-router-dom";
@@ -165,6 +167,8 @@ function EngagementsPage() {
           <StatTile label="Opportunities" value={opportunities.length} tone="muted" />
         </div>
 
+        {service !== "passenger" && <SharedLoadAgreements />}
+        {service !== "passenger" && <SharedLoadRecommendations />}
         {service !== "passenger" && <ReturnLoadRecommendations />}
 
         {service !== "freight" && <section className="grid gap-3">
