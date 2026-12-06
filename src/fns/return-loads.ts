@@ -69,6 +69,12 @@ export interface ReturnReservation {
   parentTripId: string;
   registration: string;
   incoming: boolean;
+  notificationDeliveries?: Record<
+    string,
+    Record<string, { channel: string; status: string; recipientCount: number; at: string }>
+  >;
+  supplierId?: string;
+  organisationId?: string;
   termsHash: string;
   activatedTripId?: string;
   preferences?: ReturnLoadPreferences;

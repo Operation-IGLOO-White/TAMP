@@ -13,3 +13,27 @@ describe("notificationTarget", () => {
     }
   });
 });
+
+describe("return-load notification destinations", () => {
+  const data = { matches: [], trips: [], disputes: [] };
+  it("opens reservations for freight owners and transporters", () => {
+    const n = { subjectType: "RETURN_RESERVATION", subjectId: "RR-1" } as const;
+    expect(notificationTarget("FREIGHT_OWNER", n, data)).toEqual({
+      kind: "route",
+      to: "/owner/offers#return-reservations",
+    });
+    expect(notificationTarget("TRANSPORTER", n, data)).toEqual({
+      kind: "route",
+      to: "/transporter/engagements#return-reservations",
+    });
+  });
+  it("opens the activated job directly in Dispatch", () => {
+    expect(
+      notificationTarget(
+        "TRANSPORTER",
+        { subjectType: "RETURN_DISPATCH", subjectId: "TP-1" },
+        data,
+      ),
+    ).toEqual({ kind: "route", to: "/transporter/dispatch?tripId=TP-1" });
+  });
+});

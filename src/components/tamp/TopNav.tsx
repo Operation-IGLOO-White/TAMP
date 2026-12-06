@@ -31,10 +31,7 @@ import { AppVersion } from "./AppVersion";
 import { MobileNavigation } from "./Sidebar";
 import { switchOrganisation } from "@/fns/organisations";
 import type { Party } from "@/types/domain";
-import {
-  loadReadNotificationIds,
-  saveReadNotificationIds,
-} from "@/lib/notification-read-state";
+import { loadReadNotificationIds, saveReadNotificationIds } from "@/lib/notification-read-state";
 
 // Owner-driver merge: DRIVER folds into TRANSPORTER, so it isn't a separate
 // switchable workspace.
@@ -99,22 +96,14 @@ export function TopNav() {
   );
 }
 
-function VerificationNotice({
-  party,
-  profilePath,
-}: {
-  party: Party;
-  profilePath: string;
-}) {
+function VerificationNotice({ party, profilePath }: { party: Party; profilePath: string }) {
   if (party.verification === "VERIFIED" || party.role === "ADMIN") return null;
   const rejected = party.verification === "REJECTED";
   return (
     <div
       role="status"
       className={`fixed inset-x-3 bottom-3 z-[45] mx-auto flex max-w-lg items-center gap-3 rounded-xl border px-3 py-2.5 shadow-2xl backdrop-blur-xl md:inset-x-auto md:bottom-5 md:right-5 md:mx-0 md:w-[390px] ${
-        rejected
-          ? "border-danger/40 bg-background/95"
-          : "border-signal/50 bg-background/95"
+        rejected ? "border-danger/40 bg-background/95" : "border-signal/50 bg-background/95"
       }`}
     >
       <span
@@ -208,9 +197,7 @@ function NotificationsMenu() {
   const seenServerNotifications = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    setLocallyRead(
-      loadReadNotificationIds(authParty?.id, authParty?.activeOrganisationId),
-    );
+    setLocallyRead(loadReadNotificationIds(authParty?.id, authParty?.activeOrganisationId));
   }, [authParty?.id, authParty?.activeOrganisationId]);
 
   // Poll the server notification store so the bell reflects domain events the
@@ -237,11 +224,10 @@ function NotificationsMenu() {
                   label: "View job",
                   onClick: () => {
                     setLocallyRead((current) =>
-                      saveReadNotificationIds(
-                        authParty?.id,
-                        authParty?.activeOrganisationId,
-                        [...current, notification.id],
-                      ),
+                      saveReadNotificationIds(authParty?.id, authParty?.activeOrganisationId, [
+                        ...current,
+                        notification.id,
+                      ]),
                     );
                     queryClient.setQueryData<typeof server>(
                       ["notifications", authParty?.id, authParty?.activeOrganisationId],
@@ -285,11 +271,10 @@ function NotificationsMenu() {
 
   const markAll = () => {
     setLocallyRead((current) =>
-      saveReadNotificationIds(
-        authParty?.id,
-        authParty?.activeOrganisationId,
-        [...current, ...notifications.map((notification) => notification.id)],
-      ),
+      saveReadNotificationIds(authParty?.id, authParty?.activeOrganisationId, [
+        ...current,
+        ...notifications.map((notification) => notification.id),
+      ]),
     );
     markNotificationsRead();
     void markServerRead().then(() =>
@@ -300,11 +285,7 @@ function NotificationsMenu() {
   const go = async (n: (typeof notifications)[number]) => {
     if (n.unread) {
       setLocallyRead((current) =>
-        saveReadNotificationIds(
-          authParty?.id,
-          authParty?.activeOrganisationId,
-          [...current, n.id],
-        ),
+        saveReadNotificationIds(authParty?.id, authParty?.activeOrganisationId, [...current, n.id]),
       );
       const isServerNotification = server.some((item) => item.id === n.id);
       if (isServerNotification) {
@@ -387,6 +368,16 @@ function NotificationsMenu() {
                     <div className="mt-0.5 break-words text-[11px] leading-4 text-muted-foreground">
                       {n.detail}
                     </div>
+                    {n.subjectType === "RETURN_DISPATCH" && (
+                      <span className="mt-2 inline-block rounded-md bg-signal px-2 py-1 text-[10px] font-bold text-signal-foreground">
+                        {role === "TRANSPORTER" ? "Open Dispatch" : "View shipment"}
+                      </span>
+                    )}
+                    {n.subjectType === "RETURN_RESERVATION" && (
+                      <span className="mt-2 inline-block text-[10px] font-bold text-signal">
+                        Review reservation →
+                      </span>
+                    )}
                     <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">
                       {new Date(n.at).toLocaleString("en-ZA", {
                         day: "2-digit",

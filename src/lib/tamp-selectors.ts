@@ -37,7 +37,17 @@ export type NotifTarget =
   | { kind: "load"; loadId: string }
   | {
       kind: "route";
-      to: `/passenger-charter?booking=${string}` | `/asset-hire?booking=${string}` | "/owner/board" | "/transporter/engagements" | "/driver" | "/driver?charter=1" | "/admin/oversight";
+      to:
+        | `/transporter/dispatch?tripId=${string}`
+        | "/owner/offers#return-reservations"
+        | "/transporter/engagements#return-reservations"
+        | `/passenger-charter?booking=${string}`
+        | `/asset-hire?booking=${string}`
+        | "/owner/board"
+        | "/transporter/engagements"
+        | "/driver"
+        | "/driver?charter=1"
+        | "/admin/oversight";
     };
 
 function resolveLoadId(
@@ -69,6 +79,26 @@ export function notificationTarget(
   n: Pick<Notification, "subjectType" | "subjectId">,
   data: { matches: Match[]; trips: Trip[]; disputes: Dispute[] },
 ): NotifTarget {
+  if (n.subjectType === "RETURN_RESERVATION") {
+    return {
+      kind: "route",
+      to:
+        role === "FREIGHT_OWNER"
+          ? "/owner/offers#return-reservations"
+          : "/transporter/engagements#return-reservations",
+    };
+  }
+  if (n.subjectType === "RETURN_DISPATCH") {
+    if (role === "TRANSPORTER")
+      return {
+        kind: "route",
+        to: `/transporter/dispatch?tripId=${encodeURIComponent(n.subjectId)}`,
+      };
+    const loadId = resolveLoadId("TRIP", n.subjectId, data);
+    return loadId
+      ? { kind: "load", loadId }
+      : { kind: "route", to: "/owner/offers#return-reservations" };
+  }
   if (n.subjectType === "CHARTER_JOB") {
     return { kind: "route", to: "/driver?charter=1" };
   }

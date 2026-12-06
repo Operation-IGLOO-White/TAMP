@@ -224,3 +224,32 @@ return recommendations require the standard load-matching workflow.
 The next-job Dispatch link focuses the operational queue on that trip, with a “Show all jobs”
 action. The vehicle link opens its profile and current-job details. Completed return trips
 leave the upcoming timeline and remain in reservation/trip history.
+
+### Return-load alerts and delivery receipts
+
+Both participating organisations receive private notifications on request, approval,
+cancellation, review and activation. Recipients are active members with Transporter,
+Dispatcher, Freight Owner or Cargo Operator roles. Canonical RBAC role IDs are used.
+Unrelated companies and drivers do not receive these commercial reservation alerts.
+
+The existing reconciliation worker checks every minute. A live reservation receives one
+advance pickup-risk alert when its estimated buffer is 30 minutes or less, or the parent
+trip has a DELAYED/ACTION_REQUIRED flag. A failed final eligibility check still moves it to
+Needs review and sends the definitive review alert. Risk estimates use completion time,
+turnaround and planned empty travel; they are not traffic-aware navigation ETAs.
+
+Notifications use additive subject types `RETURN_RESERVATION` (reservation ID) and
+`RETURN_DISPATCH` (activated trip ID). The bell and Notifications page route the former
+to Engagements or Matches & Offers and the latter to focused Dispatch or the shipment.
+Activation notifications include an **Open Dispatch** action for Transporters.
+
+Reservation responses include optional `notificationDeliveries`: an event-keyed map of
+organisation receipts with `channel: IN_APP`, `status: STORED | NO_RECIPIENTS`,
+`recipientCount`, and `at`. Expand reservation details to inspect it. STORED means the
+inbox rows were persisted, not that they were read or delivered by email/push. A receipt
+and its inbox rows commit or roll back together. Domain locking and event receipts stop
+repeated worker ticks/retries from producing duplicate alerts, even after a message is read.
+PICKUP_RISK is sent once per reservation; changed terms need a fresh reservation.
+No eligible recipient is explicitly recorded rather than reported as successful delivery.
+Email/SMS/push retries remain separate future work. Existing historical notifications are
+not backfilled. No migration or new external service is required; restart the backend worker.

@@ -1,12 +1,8 @@
-
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@/lib/nav";
 import { Bell, CheckCheck, ChevronRight } from "lucide-react";
 import { AppShell, PageHeader } from "@/components/tamp/AppShell";
-import {
-  fetchNotifications,
-  markNotificationsRead as markServerRead,
-} from "@/fns/notifications";
+import { fetchNotifications, markNotificationsRead as markServerRead } from "@/fns/notifications";
 import {
   maintenanceAlerts,
   type Notification,
@@ -14,10 +10,7 @@ import {
   toClientTone,
 } from "@/lib/tamp-selectors";
 import { useTamp } from "@/context/TampContext";
-import {
-  loadReadNotificationIds,
-  saveReadNotificationIds,
-} from "@/lib/notification-read-state";
+import { loadReadNotificationIds, saveReadNotificationIds } from "@/lib/notification-read-state";
 import { useState } from "react";
 
 const toneDot: Record<Notification["tone"], string> = {
@@ -62,9 +55,7 @@ function NotificationsPage() {
 
   // Maintenance reminders remain client-derived. Licence reminders are created
   // by the server so vehicle compliance data cannot leak across organisations.
-  const derived = [
-    ...maintenanceAlerts(maintenance, trucks, notificationsReadAt[role]),
-  ];
+  const derived = [...maintenanceAlerts(maintenance, trucks, notificationsReadAt[role])];
   const notifications = [...derived, ...serverNotifs]
     .map((notification) => ({
       ...notification,
@@ -77,11 +68,10 @@ function NotificationsPage() {
     mutationFn: () => markServerRead(),
     onMutate: () => {
       setLocallyRead((current) =>
-        saveReadNotificationIds(
-          authParty?.id,
-          authParty?.activeOrganisationId,
-          [...current, ...notifications.map((notification) => notification.id)],
-        ),
+        saveReadNotificationIds(authParty?.id, authParty?.activeOrganisationId, [
+          ...current,
+          ...notifications.map((notification) => notification.id),
+        ]),
       );
       markNotificationsRead(); // clear the derived-alert read timestamp too
     },
@@ -93,11 +83,7 @@ function NotificationsPage() {
   const go = async (n: Notification) => {
     if (n.unread) {
       setLocallyRead((current) =>
-        saveReadNotificationIds(
-          authParty?.id,
-          authParty?.activeOrganisationId,
-          [...current, n.id],
-        ),
+        saveReadNotificationIds(authParty?.id, authParty?.activeOrganisationId, [...current, n.id]),
       );
       const isServerNotification = server.some((item) => item.id === n.id);
       if (isServerNotification) {
@@ -172,6 +158,16 @@ function NotificationsPage() {
                     <div className="mt-0.5 whitespace-normal break-words text-xs leading-5 text-muted-foreground">
                       {n.detail}
                     </div>
+                    {n.subjectType === "RETURN_DISPATCH" && (
+                      <span className="mt-2 inline-block rounded-md bg-signal px-2 py-1 text-[10px] font-bold text-signal-foreground">
+                        {role === "TRANSPORTER" ? "Open Dispatch" : "View shipment"}
+                      </span>
+                    )}
+                    {n.subjectType === "RETURN_RESERVATION" && (
+                      <span className="mt-2 inline-block text-[10px] font-bold text-signal">
+                        Review reservation →
+                      </span>
+                    )}
                     <div className="mt-1 font-mono text-[10px] text-muted-foreground">
                       {new Date(n.at).toLocaleString("en-ZA", {
                         day: "2-digit",

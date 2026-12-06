@@ -101,7 +101,7 @@ export function ReturnLoadReservations() {
   const active = query.data?.filter((r) => !["CANCELLED", "ACTIVATED"].includes(r.status)) ?? [];
   const visible = history ? (query.data ?? []) : active;
   return (
-    <section className="rounded-2xl border bg-card shadow-sm">
+    <section id="return-reservations" className="scroll-mt-24 rounded-2xl border bg-card shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
         <div>
           <h2 className="font-bold">
@@ -233,6 +233,33 @@ function Reservation({
             This approval is conditional on the current trip finishing and final compliance and
             availability checks. No future trip is started automatically.
           </p>
+          {item.notificationDeliveries && (
+            <details className="rounded-lg border p-3">
+              <summary className="cursor-pointer font-semibold">
+                Notification delivery (in-app inbox)
+              </summary>
+              <ul className="mt-2 space-y-2 text-xs text-muted-foreground">
+                {Object.entries(item.notificationDeliveries).flatMap(([event, organisations]) =>
+                  Object.entries(organisations).map(([org, receipt]) => (
+                    <li key={`${event}:${org}`}>
+                      {org === item.supplierId ? "Transporter" : "Freight Owner"} ·{" "}
+                      {event === "PICKUP_RISK"
+                        ? "Pickup risk"
+                        : (event.split(":")[0] ?? event).replaceAll("_", " ")}{" "}
+                      ·{" "}
+                      {receipt.status === "STORED"
+                        ? `Stored for ${receipt.recipientCount} recipient(s)`
+                        : "No eligible recipients"}{" "}
+                      · {date(receipt.at)} SAST
+                    </li>
+                  )),
+                )}
+              </ul>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Stored means saved to the inbox, not read. Email and push delivery are not included.
+              </p>
+            </details>
+          )}
           <ol className="space-y-2">
             {item.history.map((event, index) => (
               <li key={index}>
