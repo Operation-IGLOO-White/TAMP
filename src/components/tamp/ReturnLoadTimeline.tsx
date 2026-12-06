@@ -123,10 +123,10 @@ export function ReturnLoadTimeline() {
                     </p>
                     <p className="mt-2 text-sm">
                       {item.preferences?.turnaroundMinutes ?? 60} min turnaround · ~
-                      {item.planning.travelMinutes} min driving
+                      {item.liveRoute?.durationMin ?? item.planning.travelMinutes} min driving
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      ~{item.planning.emptyKm} empty km
+                      ~{item.liveRoute?.distanceKm ?? item.planning.emptyKm} empty km
                       {state.arrivalAt ? ` · arrival ${date(state.arrivalAt)}` : ""}
                     </p>
                   </div>
@@ -144,6 +144,15 @@ export function ReturnLoadTimeline() {
                   role={warning ? "status" : undefined}
                 >
                   {state.detail}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {item.liveRoute?.provider && item.liveRoute.provider !== "estimated"
+                    ? "Road-route estimate"
+                    : "Approximate fallback estimate"}{" "}
+                  · Not traffic-aware
+                  {item.liveRoute?.checkedAt
+                    ? ` · checked ${date(item.liveRoute.checkedAt)} SAST`
+                    : ""}
                 </p>
                 <div className="flex flex-wrap gap-4 text-xs font-bold text-signal">
                   <Link to={`/trucks/${item.truckId}`}>Current trip & vehicle</Link>

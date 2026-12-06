@@ -102,3 +102,20 @@ describe("return job readiness", () => {
     ).toBe("Needs review");
   });
 });
+
+it("uses refreshed road travel time without modifying the accepted planning terms", () => {
+  const roadItem = {
+    ...item,
+    liveRoute: {
+      distanceKm: 80,
+      durationMin: 90,
+      provider: "valhalla",
+      checkedAt: "2026-12-06T07:00:00Z",
+      trafficAware: false,
+    },
+  };
+  const result = returnReadiness(roadItem, parent, source, undefined, undefined, now);
+  expect(result.label).toBe("At risk");
+  expect(result.shortfallMinutes).toBe(30);
+  expect(roadItem.planning.travelMinutes).toBe(30);
+});

@@ -7,6 +7,13 @@ export interface ReturnLoadPreferences {
   turnaroundMinutes: number;
   preferredDestination: Place | null;
 }
+export interface ReturnRoadEstimate {
+  distanceKm: number;
+  durationMin: number;
+  provider: string;
+  checkedAt: string;
+  trafficAware: boolean;
+}
 export interface ReturnLoadRecommendation {
   id: string;
   reviewHash: string;
@@ -24,6 +31,10 @@ export interface ReturnLoadRecommendation {
   projection: { readyAt: string; location: Place; basis: string };
   estimatedPickupArrival: string;
   planningEstimate: boolean;
+  routeProvider?: string;
+  routeCheckedAt?: string;
+  trafficAware?: boolean;
+  pickupBufferMinutes?: number;
   breakdown: { ruleId: string; label: string; earned: number; weight: number; detail: string }[];
 }
 export interface ReturnLoadsResponse {
@@ -69,6 +80,7 @@ export interface ReturnReservation {
   parentTripId: string;
   registration: string;
   incoming: boolean;
+  liveRoute?: ReturnRoadEstimate;
   notificationDeliveries?: Record<
     string,
     Record<string, { channel: string; status: string; recipientCount: number; at: string }>

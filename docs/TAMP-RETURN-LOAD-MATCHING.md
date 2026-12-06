@@ -253,3 +253,33 @@ PICKUP_RISK is sent once per reservation; changed terms need a fresh reservation
 No eligible recipient is explicitly recorded rather than reported as successful delivery.
 Email/SMS/push retries remain separate future work. Existing historical notifications are
 not backfilled. No migration or new external service is required; restart the backend worker.
+
+### Road-based return pickup estimates
+
+The integration now reuses the existing Valhalla truck-road router. TomTom remains
+address search; this change does not introduce TomTom traffic routing.
+`RETURN_LOAD_ROAD_ROUTING_ENABLED=false` is the default. No return-load coordinate
+requests are sent until location sharing with the configured provider is approved
+and this setting is enabled. It can instead point to an operator-controlled Valhalla.
+
+On recommendation reads, an authorised shortlist is enriched asynchronously and
+then eligibility is rechecked. Each refresh handles at most twelve uncached route
+pairs, three concurrently, with a three-second batch deadline. Identical coordinate
+pairs share a database cache across API processes and the worker: road results last
+five minutes, fallback results one minute. No database lock is held during provider I/O.
+The minute worker refreshes live reservation routes before checking delays and final
+activation. Route duration contributes to pickup eligibility and late-arrival alerts.
+
+API additions: `routeProvider`, `routeCheckedAt`, `trafficAware: false`, and
+`pickupBufferMinutes` on recommendations; `liveRoute` on reservation reads. Accepted
+terms remain frozen: refreshed operational estimates never rewrite an approval.
+The review hash includes displayed routing distance, time and provider to prevent
+accepting materially different estimates without reviewing them.
+
+The UI labels road-route versus approximate fallback estimates and shows the pickup
+buffer. Dispatch readiness uses the refreshed duration. Road routing is generic truck
+costing, not vehicle-dimension certification or real-time traffic. Current-trip
+completion still uses the conservative delivery/operational ETA plus turnaround;
+road routing covers the final delivery-to-next-pickup leg. Unenriched shortlist items
+and provider failures retain the labelled 50 km/h approximate fallback. No new schema
+migration is required.

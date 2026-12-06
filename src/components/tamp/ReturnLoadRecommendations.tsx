@@ -128,6 +128,14 @@ export function ReturnLoadRecommendations() {
                           </dd>
                         </div>
                       </dl>
+                      <p className="mt-3 rounded-lg bg-signal/10 p-3 text-xs">
+                        {item.planningEstimate
+                          ? "Approximate fallback estimate"
+                          : "Road-route estimate"}{" "}
+                        · Not traffic-aware.
+                        {typeof item.pickupBufferMinutes === "number" &&
+                          ` Pickup buffer: ${item.pickupBufferMinutes} minutes before the window closes.`}
+                      </p>
                       {item.rate && (
                         <p className="mt-3 font-mono text-sm font-bold">{formatMoney(item.rate)}</p>
                       )}

@@ -88,7 +88,7 @@ export function returnReadiness(
     finish + (item.preferences?.turnaroundMinutes ?? 60) * 60_000,
     now,
   );
-  const arrival = ready + item.planning.travelMinutes * 60_000;
+  const arrival = ready + (item.liveRoute?.durationMin ?? item.planning.travelMinutes) * 60_000;
   const closes = time(item.planning.pickupWindow.to);
   if (![savedReady, finish, arrival, closes].every(Number.isFinite))
     return { label: "Needs review", detail: "A reliable completion or pickup time is missing." };

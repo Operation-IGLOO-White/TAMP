@@ -229,6 +229,13 @@ function Reservation({
             empty travel: {item.planning.emptyKm} km, approximately {item.planning.travelMinutes}{" "}
             minutes. Pickup closes {date(item.planning.pickupWindow.to)} SAST.
           </p>
+          <p className="text-xs text-muted-foreground">
+            {item.liveRoute?.provider && item.liveRoute.provider !== "estimated"
+              ? "Current road-route estimate"
+              : "Current approximate fallback"}
+            : {item.liveRoute?.durationMin ?? item.planning.travelMinutes} minutes to pickup. Not
+            traffic-aware. Accepted terms above remain unchanged.
+          </p>
           <p className="rounded-lg bg-muted/50 p-3">
             This approval is conditional on the current trip finishing and final compliance and
             availability checks. No future trip is started automatically.
