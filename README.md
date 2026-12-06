@@ -141,3 +141,9 @@ For manual testing, use separate sessions for Super Admin, Freight Owner, Transp
 Record any failed step with the account role, record reference, expected result and displayed error. Use future dates and distinct available drivers for overlapping vehicle allocations.
 
 Return-load planning and its algorithm: [TAMP-RETURN-LOAD-MATCHING.md](docs/TAMP-RETURN-LOAD-MATCHING.md).
+
+Return-load browser regression tests: `npm run test:return-loads`.
+For a slow, visible Chromium demonstration: `npm run test:return-loads:browser`.
+Both require a **dedicated** `TEST_DATABASE_URL` and reset its data. See
+[return-load browser verification](docs/TAMP-RETURN-LOAD-VERIFICATION.md#automated-browser-journey)
+for setup, coverage and limitations.

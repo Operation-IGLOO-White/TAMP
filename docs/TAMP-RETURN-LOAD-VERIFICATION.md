@@ -54,3 +54,36 @@ road travel time rejecting a pickup previously allowed by the approximation.
 Frontend production build and typecheck passed. Public-provider credentials,
 coverage, traffic and availability were not tested. Routing remains default-off
 pending explicit approval to share operational coordinates with the provider.
+
+### Automated browser journey
+
+From the frontend repository, with backend `.venv` dependencies installed and a dedicated
+PostgreSQL test database available:
+
+```bash
+export TEST_DATABASE_URL='postgresql+asyncpg://USER:PASSWORD@localhost:5432/tamp_test'
+npm run test:return-loads
+# Visible Chromium, slowed for demonstration:
+npm run test:return-loads:browser
+```
+
+The runner **clears and reseeds that database for each scenario**. Never supply the
+application/Render database. It migrates the test database, starts a separate backend
+(default port 5517) and Vite preview (4174), and closes its backend afterwards.
+Set `TAMP_BACKEND_DIR` for a different backend checkout or
+`TAMP_E2E_BACKEND_PORT` if the test port is occupied. Install Chromium with
+`npx playwright install chromium` if needed. Headed mode requires a desktop display.
+
+Separate browser sessions exercise Transporter, Freight Owner, Driver and an unrelated
+company. Scenarios cover requesting and approving a future reservation, completing the
+current delivery, activation of an independent trip, Dispatch and driver acceptance,
+delay warnings, company isolation and cancellation. Fixtures place the current trip at
+its final drop-off; account registration and the earlier current-trip stages are outside
+this suite. GPS readings are simulated test positions, not a real road journey. Public
+routing and outgoing email are disabled. Failure screenshots and traces are retained
+under `test-results`; backend output is in `/tmp/tamp-e2e-backend.log`.
+
+Verified: both real-backend Chromium scenarios passed (41.3 seconds). The main journey
+also completes the return pickup and delivery through the driver UI and checks the
+Freight Owner's 100% delivery view and billing. The production build passed. These tests
+do not certify native mobile, external provider delivery or every other platform workflow.

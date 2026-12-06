@@ -20,7 +20,7 @@ export default defineConfig({
     command: "npm run preview -- --host 127.0.0.1 --port 4174",
     url: "http://127.0.0.1:4174",
     reuseExistingServer: false,
-    env: { ...process.env, FRONTEND_PORT: "4174", VITE_API_TARGET: "http://127.0.0.1:5001" },
+    env: { ...process.env, FRONTEND_PORT: "4174", VITE_API_TARGET: `http://127.0.0.1:${process.env["TAMP_E2E_BACKEND_PORT"] ?? "5517"}` },
   },
   projects: [{ name: "fullstack-chromium", use: { browserName: "chromium" } }],
 });

@@ -14,9 +14,22 @@ if [[ ! -x "$BACKEND_DIR/.venv/bin/python" ]]; then
   exit 2
 fi
 
+E2E_BACKEND_PORT="${TAMP_E2E_BACKEND_PORT:-5517}"
+export TAMP_E2E_BACKEND_PORT="$E2E_BACKEND_PORT"
+[[ "$E2E_BACKEND_PORT" =~ ^[0-9]+$ ]] || { echo "Invalid test backend port" >&2; exit 2; }
+"$BACKEND_DIR/.venv/bin/python" - "$E2E_BACKEND_PORT" <<'PYPORT'
+import socket, sys
+with socket.socket() as listener:
+    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        listener.bind(("127.0.0.1", int(sys.argv[1])))
+    except OSError:
+        raise SystemExit("Test backend port is occupied. Choose TAMP_E2E_BACKEND_PORT; refusing to reuse another service.")
+PYPORT
+
 BACKEND_PID=""
 cleanup() {
-  if [[ -n "$BACKEND_PID" ]]; then kill "$BACKEND_PID" 2>/dev/null || true; fi
+  if [[ -n "$BACKEND_PID" ]]; then kill "$BACKEND_PID" 2>/dev/null || true; wait "$BACKEND_PID" 2>/dev/null || true; fi
 }
 trap cleanup EXIT INT TERM
 
@@ -28,17 +41,29 @@ export SECRET_KEY="fullstack-e2e-secret-key-change-only-in-tests"
 export CORS_ORIGINS='["http://127.0.0.1:4174"]'
 export ALLOWED_HOSTS='["127.0.0.1","localhost"]'
 export BOOTSTRAP_SECRET=""
+export RETURN_LOAD_ROAD_ROUTING_ENABLED=false
+export GEOCODING_PROVIDER=local
+export ROUTING_PROVIDER=estimated
+export MAILJET_API_KEY=""
+export MAILJET_SECRET_KEY=""
+export SMTP_HOST=""
+export UPLOAD_PATH=/tmp/tamp-e2e-uploads
 export LOG_PATH="/tmp/tamp-e2e-logs"
 "$BACKEND_DIR/.venv/bin/python" -m alembic upgrade head
-"$BACKEND_DIR/.venv/bin/python" -m scripts.seed_e2e
-"$BACKEND_DIR/.venv/bin/python" -m uvicorn app.main:app --host 127.0.0.1 --port 5001 --no-proxy-headers > /tmp/tamp-e2e-backend.log 2>&1 &
+if [[ "${TAMP_E2E_SUITE:-}" == "return-loads" ]]; then
+  PYTHONPATH="$BACKEND_DIR" "$BACKEND_DIR/.venv/bin/python" "$FRONTEND_DIR/scripts/seed-return-load-e2e.py"
+else
+  "$BACKEND_DIR/.venv/bin/python" -m scripts.seed_e2e
+fi
+"$BACKEND_DIR/.venv/bin/python" -m uvicorn app.main:app --host 127.0.0.1 --port "$E2E_BACKEND_PORT" --no-proxy-headers > /tmp/tamp-e2e-backend.log 2>&1 &
 BACKEND_PID=$!
 
 for _ in {1..40}; do
-  if curl --fail --silent http://127.0.0.1:5001/api/v1/health >/dev/null; then break; fi
+  kill -0 "$BACKEND_PID" 2>/dev/null || { cat /tmp/tamp-e2e-backend.log; exit 1; }
+  if curl --fail --silent http://127.0.0.1:${E2E_BACKEND_PORT}/api/v1/health >/dev/null; then break; fi
   sleep 0.25
 done
-curl --fail --silent http://127.0.0.1:5001/api/v1/health >/dev/null || { cat /tmp/tamp-e2e-backend.log; exit 1; }
+curl --fail --silent http://127.0.0.1:${E2E_BACKEND_PORT}/api/v1/health >/dev/null || { cat /tmp/tamp-e2e-backend.log; exit 1; }
 
 cd "$FRONTEND_DIR"
 npm run build

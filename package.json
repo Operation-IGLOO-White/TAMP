@@ -16,10 +16,12 @@
     "test:charter:lifecycle": "bash scripts/test-passenger-charter.sh",
     "typecheck": "tsc -b",
     "test:e2e": "playwright test",
-    "test:e2e:browser": "PLAYWRIGHT_DEMO=1 playwright test tests/marketplace-journey.spec.ts --project=chromium --headed --workers=1"
-    ,"test:e2e:fullstack": "bash scripts/run-fullstack-e2e.sh"
-    ,"test:e2e:fullstack:browser": "PLAYWRIGHT_DEMO=1 bash scripts/run-fullstack-e2e.sh --headed"
-    ,"test:e2e:two-view": "PLAYWRIGHT_TWO_VIEW=1 playwright test tests/two-party-showcase.spec.ts --project=chromium --headed --workers=1"
+    "test:e2e:browser": "PLAYWRIGHT_DEMO=1 playwright test tests/marketplace-journey.spec.ts --project=chromium --headed --workers=1",
+    "test:e2e:fullstack": "bash scripts/run-fullstack-e2e.sh",
+    "test:e2e:fullstack:browser": "PLAYWRIGHT_DEMO=1 bash scripts/run-fullstack-e2e.sh --headed",
+    "test:e2e:two-view": "PLAYWRIGHT_TWO_VIEW=1 playwright test tests/two-party-showcase.spec.ts --project=chromium --headed --workers=1",
+    "test:return-loads": "TAMP_E2E_SUITE=return-loads bash scripts/run-fullstack-e2e.sh return-loads.spec.ts",
+    "test:return-loads:browser": "PLAYWRIGHT_DEMO=1 TAMP_E2E_SUITE=return-loads bash scripts/run-fullstack-e2e.sh return-loads.spec.ts --headed"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
