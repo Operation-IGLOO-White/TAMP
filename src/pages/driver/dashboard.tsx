@@ -252,7 +252,7 @@ function DriverVehicleHero({ truck, active }: { truck: TruckPosting; active: boo
         <div className="relative -mb-3 mt-2 flex min-h-32 items-center justify-center sm:-mb-6 sm:mt-0 sm:min-h-44">
           <div className="absolute left-1/2 top-1/2 h-28 w-[85%] -translate-x-1/2 -translate-y-1/2 rounded-[50%] bg-gradient-to-r from-transparent via-signal/35 to-transparent blur-2xl" />
           <div className="absolute bottom-4 h-5 w-4/5 rounded-[50%] bg-black/70 blur-lg sm:bottom-5" />
-          <img
+          <img decoding="async" loading="lazy"
             src={fleetVehicleAsset(truck)}
             alt={`${truck.bodyType.replaceAll("_", " ").toLowerCase()} ${truck.registration}`}
             className="relative z-10 h-36 w-full object-contain drop-shadow-[0_18px_18px_rgba(0,0,0,0.55)] transition-transform duration-500 group-hover:scale-[1.04] sm:h-48"

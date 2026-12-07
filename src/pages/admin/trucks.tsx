@@ -155,7 +155,7 @@ function AdminTrucks() {
                       className="group flex items-center gap-3 font-mono font-semibold hover:text-signal"
                     >
                       <span className="flex h-11 w-20 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-white/90 p-0.5 transition-colors group-hover:border-signal/50">
-                        <img src={fleetVehicleAsset(t)} alt={`${BODY_TYPE_LABEL[t.bodyType]} body type`} className="h-full w-full object-contain" />
+                        <img decoding="async" loading="lazy" src={fleetVehicleAsset(t)} alt={`${BODY_TYPE_LABEL[t.bodyType]} body type`} className="h-full w-full object-contain" />
                       </span>
                       <span>{t.registration}</span>
                     </Link>

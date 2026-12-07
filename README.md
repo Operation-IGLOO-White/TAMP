@@ -163,3 +163,17 @@ TEST_DATABASE_URL=postgresql+asyncpg://user:password@localhost:5432/tamp_test np
 ```
 
 This command resets the selected test database. Never point it at production.
+
+### Image and rendering performance
+
+Fleet illustrations and the displayed logo use compressed WebP variants. Original
+PNGs remain in `public/` as source assets; application views request the WebP files.
+To regenerate after replacing originals, install Pillow in a Python environment
+and run `python3 scripts/optimize-public-images.py`. The script also reduces the
+PNG embedded in the SVG app icon without changing its layout.
+
+Off-screen fleet/asset images load lazily and decode asynchronously. Public image
+files served by nginx have a one-day browser cache; API uploads keep their existing
+API access/cache policy. Missing public images return 404 rather than SPA HTML.
+Background snapshots retain unchanged object references to avoid unnecessary
+context updates. These changes do not change matching rules or polling frequency.

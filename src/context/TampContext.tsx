@@ -1,3 +1,4 @@
+import { replaceEqualDeep } from "@tanstack/react-query";
 import {
   createContext,
   useCallback,
@@ -454,7 +455,9 @@ export function TampProvider({ children }: { children: ReactNode }) {
       const before = stateRef.current;
       const snap = await loadState();
       if (authRef.current?.id !== accountId || (background && stateRef.current !== before)) return;
-      setState((s) => ({
+      // Preserve unchanged collection references, so background refreshes do not
+      // rerender every consumer or rebuild expensive fleet selectors.
+      setState((s) => replaceEqualDeep(s, {
         ...s,
         parties: snap.parties,
         loads: snap.loads,

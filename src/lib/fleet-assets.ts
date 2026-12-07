@@ -1,19 +1,19 @@
 import type { TruckPosting } from "@/types/domain";
 
 const BODY_TYPE_ASSET: Record<TruckPosting["bodyType"], string> = {
-  TAUTLINER: "/fleet/tamp-tautliner.png",
-  FLATBED: "/fleet/tamp-flatbed.png",
-  TIPPER: "/fleet/tamp-tipper.png",
-  TANKER: "/fleet/tamp-tanker.png",
-  REFRIGERATED: "/fleet/tamp-refrigerated.png",
-  SIDE_TIPPER: "/fleet/tamp-side-tipper.png",
-  LOWBED: "/fleet/tamp-lowbed.png",
-  DROPSIDE: "/fleet/tamp-dropside.png",
-  CONTAINER_SKELETAL: "/fleet/tamp-container-skeletal.png",
-  BOX_TRUCK: "/fleet/tamp-box-truck.png",
-  CRANE_TRUCK: "/fleet/tamp-crane-truck.png",
-  CAR_CARRIER: "/fleet/tamp-car-carrier.png",
-  LIVESTOCK_CARRIER: "/fleet/tamp-livestock-carrier.png",
+  TAUTLINER: "/fleet/tamp-tautliner.webp",
+  FLATBED: "/fleet/tamp-flatbed.webp",
+  TIPPER: "/fleet/tamp-tipper.webp",
+  TANKER: "/fleet/tamp-tanker.webp",
+  REFRIGERATED: "/fleet/tamp-refrigerated.webp",
+  SIDE_TIPPER: "/fleet/tamp-side-tipper.webp",
+  LOWBED: "/fleet/tamp-lowbed.webp",
+  DROPSIDE: "/fleet/tamp-dropside.webp",
+  CONTAINER_SKELETAL: "/fleet/tamp-container-skeletal.webp",
+  BOX_TRUCK: "/fleet/tamp-box-truck.webp",
+  CRANE_TRUCK: "/fleet/tamp-crane-truck.webp",
+  CAR_CARRIER: "/fleet/tamp-car-carrier.webp",
+  LIVESTOCK_CARRIER: "/fleet/tamp-livestock-carrier.webp",
 };
 
 export function fleetVehicleAsset(truck: TruckPosting): string {

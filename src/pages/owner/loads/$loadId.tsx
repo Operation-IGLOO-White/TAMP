@@ -425,7 +425,7 @@ function LoadDetail() {
                     return (
                       <div key={allocation.match.id} role="button" tabIndex={0} onClick={() => setSelectedAllocationMatchId(allocation.match.id)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") setSelectedAllocationMatchId(allocation.match.id); }} className={`flex cursor-pointer flex-col gap-3 p-3 transition hover:bg-signal/5 sm:flex-row sm:items-center ${match?.id === allocation.match.id ? "bg-signal/10 ring-1 ring-inset ring-signal/40" : ""} ${cancelled ? "bg-danger/5 opacity-70" : ""}`}>
                         <div className="size-20 shrink-0 overflow-hidden rounded-xl border border-border bg-white">
-                          <img src={fleetVehicleAsset(allocationTruck)} alt={`${allocationTruck.bodyType} ${allocationTruck.registration}`} className="h-full w-full object-contain p-1" />
+                          <img decoding="async" loading="lazy" src={fleetVehicleAsset(allocationTruck)} alt={`${allocationTruck.bodyType} ${allocationTruck.registration}`} className="h-full w-full object-contain p-1" />
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-sm font-black">{maskRegistration(allocationTruck.registration)}</span><span className={`rounded px-2 py-1 text-[9px] font-black uppercase ${cancelled ? "bg-danger/10 text-danger" : allocation.match.status === "ACCEPTED" ? "bg-signal/15 text-signal" : "bg-positive/10 text-positive"}`}>{cancelled ? "Cancelled · replacement needed" : (allocation.trip?.status ?? allocation.match.status).replaceAll("_", " ")}</span></div>
@@ -954,9 +954,9 @@ function DecisionTruckCard({
   return (
     <article className="overflow-hidden rounded-2xl border border-border bg-background shadow-sm">
       <div className="relative h-52 overflow-hidden border-b border-border bg-gradient-to-br from-white via-[#f7f7f4] to-[#ecebe5]">
-        <img
+        <img decoding="async" loading="lazy"
           src={fleetVehicleAsset(truck)}
-          onError={(event) => { event.currentTarget.src = "/fleet/tamp-heavy-truck.png"; }}
+          onError={(event) => { event.currentTarget.src = "/fleet/tamp-heavy-truck.webp"; }}
           alt={`${truck.bodyType.replaceAll("_", " ")} ${truck.registration}`}
           className="size-full object-contain p-4 drop-shadow-[0_14px_14px_rgba(0,0,0,.18)]"
         />
@@ -1079,9 +1079,9 @@ function ReplacementCandidate({ candidate, onReview }: { candidate: ScoredMatch;
   return (
     <article className="flex flex-col gap-3 rounded-xl border border-border bg-background p-3 sm:flex-row sm:items-center">
       <div className="h-20 w-full shrink-0 overflow-hidden rounded-lg bg-white sm:w-28">
-        <img
+        <img decoding="async" loading="lazy"
           src={fleetVehicleAsset(truck)}
-          onError={(event) => { event.currentTarget.src = "/fleet/tamp-heavy-truck.png"; }}
+          onError={(event) => { event.currentTarget.src = "/fleet/tamp-heavy-truck.webp"; }}
           alt={`${truck.bodyType} ${truck.registration}`}
           className="size-full object-contain p-1"
         />

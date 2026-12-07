@@ -327,12 +327,12 @@ function VehiclePhoto({ vehicle, fleet }: { vehicle: Vehicle; fleet: boolean }) 
   const photo = vehicle.photos?.[photoIndex];
   return <div className={`relative grid h-44 place-items-center ${fleet ? "border-b border-border bg-gradient-to-br from-white via-[#f5f5f3] to-[#e8e8e4]" : "bg-muted"}`}>
     {photo ? (
-      <img key={photoIndex} className="h-44 w-full object-contain" src={photo} alt={vehicleName(vehicle)}
+      <img decoding="async" key={photoIndex} className="h-44 w-full object-contain" src={photo} alt={vehicleName(vehicle)}
         loading="lazy" onError={() => setPhotoIndex(photoIndex + 1)} />
     ) : (
       <>
         {illustrationFailed ? <BusFront aria-hidden="true" className="size-12 text-muted-foreground" /> :
-          <img className="h-44 w-full object-contain px-4 pb-6 pt-2"
+          <img decoding="async" className="h-44 w-full object-contain px-4 pb-6 pt-2"
             src={passengerVehicleAsset(vehicle)}
             alt={`Generic ${types[vehicle.type].toLowerCase()}`} loading="lazy"
             onError={() => setIllustrationFailed(true)} />}

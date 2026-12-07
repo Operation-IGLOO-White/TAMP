@@ -391,7 +391,7 @@ function TruckCard({
         <div className="absolute left-4 top-3 z-10 rounded-full bg-background/85 px-2.5 py-1 text-[9px] font-black uppercase tracking-widest text-foreground backdrop-blur">
           View vehicle profile
         </div>
-        <img
+        <img decoding="async" loading="lazy"
           src={fleetVehicleAsset(truck)}
           alt={`${truck.registration} vehicle`}
           className="size-full object-contain p-2 pt-7 drop-shadow-[0_14px_12px_rgba(0,0,0,.18)] transition duration-500 ease-out group-hover:-translate-y-1 group-hover:scale-105"
@@ -998,7 +998,7 @@ function PhotoTile({
       }`}
     >
       {photo ? (
-        <img src={photo.url} alt={label} className="absolute inset-0 size-full object-cover" />
+        <img decoding="async" loading="lazy" src={photo.url} alt={label} className="absolute inset-0 size-full object-cover" />
       ) : (
         <Camera className="size-5 text-muted-foreground" />
       )}

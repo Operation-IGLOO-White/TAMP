@@ -19,8 +19,9 @@ export function BrandLogo({
       } ${darkSurface ? "brand-logo-dark-surface" : ""} ${className}`}
     >
       <img
-        src="/tamp-logo-transparent.png"
+        src="/tamp-logo-transparent.webp"
         alt="TAMP"
+        decoding="async"
         className={`brand-logo-base block max-w-none object-contain ${compact ? "h-auto w-full object-contain" : "h-full w-auto"}`}
         loading={priority ? "eager" : "lazy"}
         fetchPriority={priority ? "high" : "auto"}

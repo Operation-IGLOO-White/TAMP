@@ -319,7 +319,7 @@ export function CharterRequestForm({ listing, close, onSent }: {
             {match.allocations && <p className="px-4 pt-3 text-sm font-semibold">{allocation.supplier}</p>}
             {allocation.vehicles.map((vehicle) => <div key={vehicle.id}>
               <div className="relative flex h-44 items-center justify-center bg-gradient-to-br from-white to-stone-100 p-4 sm:h-52">
-                <img src={passengerVehicleAsset(vehicle)} alt={`${vehicle.make} ${vehicle.model}`} className="h-full w-full object-contain" />
+                <img decoding="async" loading="lazy" src={passengerVehicleAsset(vehicle)} alt={`${vehicle.make} ${vehicle.model}`} className="h-full w-full object-contain" />
                 <span className="absolute bottom-2 right-3 text-[10px] text-stone-500">Illustrative image</span>
               </div>
               <div className="grid gap-3 p-4">
@@ -782,7 +782,7 @@ function CharterQuotePanel({ booking }: { booking: Booking }) {
     <div className="grid min-w-0 content-start gap-4">
       {quote.vehicles.map((vehicle) => <article key={vehicle.id} className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="relative flex h-48 items-center justify-center bg-gradient-to-br from-white via-[#f5f5f3] to-[#e8e8e4] sm:h-56">
-          <img src={passengerVehicleAsset({ type: vehicle.type ?? "COACH", model: vehicle.model })}
+          <img decoding="async" src={passengerVehicleAsset({ type: vehicle.type ?? "COACH", model: vehicle.model })}
             alt={`Illustrative ${vehicle.make} ${vehicle.model}`} loading="lazy" className="h-full w-full object-contain px-6 py-5" />
           <span className="absolute bottom-2 right-3 rounded-full bg-white/90 px-2 py-1 text-[9px] text-zinc-500">Illustrative image</span>
         </div>

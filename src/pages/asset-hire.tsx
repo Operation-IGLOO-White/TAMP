@@ -575,7 +575,7 @@ function AssetForm({ asset, done }: { asset?: Asset | undefined; done: () => Pro
       <button type="button" className={button + " justify-self-start"} onClick={() => setBlocked([...blocked, { start: "", end: "" }])}>Block dates</button>
     </fieldset>
     {photos.map((photo) => <div className="flex items-center gap-3" key={photo}>
-      <img className="h-16 w-24 rounded object-cover" src={photo} alt="Asset" />
+      <img decoding="async" loading="lazy" className="h-16 w-24 rounded object-cover" src={photo} alt="Asset" />
       <button className={button} type="button" onClick={() => setPhotos(photos.filter((url) => url !== photo))}>Remove photo</button>
     </div>)}
     <fieldset className="grid gap-2">
@@ -615,7 +615,7 @@ function HireForm({ asset, start, end, done }: { asset: Asset; start: string; en
     <h2 className="text-xl font-bold" >Rent {asset.make} {asset.model}</h2>
     <p className="text-sm">{asset.supplierName} · {types[asset.type]}</p>
     {asset.photos.length === 0 ? <AssetImage asset={asset} className="h-44 w-full rounded-lg" /> : <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-      {asset.photos.map((photo) => <img key={photo} src={photo} className="aspect-video rounded-lg object-cover" alt={asset.make + " " + asset.model} />)}
+      {asset.photos.map((photo) => <img decoding="async" loading="lazy" key={photo} src={photo} className="aspect-video rounded-lg object-cover" alt={asset.make + " " + asset.model} />)}
     </div>}
     <AddressInput placeholder="Worksite address" value={site} onSelect={setSite} />
     <div className="grid gap-3 sm:grid-cols-2">
@@ -840,7 +840,7 @@ function HandoverSummary({ booking, canManage, onEdit }: {
               <p>{report.condition === "GOOD" ? "Good condition" : "Damage recorded"} · {date.format(new Date(report.recordedAt))}{report.meterHours != null && ` · ${report.meterHours} meter hours`}</p>
               {report.notes && <p className="whitespace-pre-wrap break-words">{report.notes}</p>}
               <div className="mt-1 flex flex-wrap gap-2">{report.photos.map((photo, index) => <a key={photo} href={photo} target="_blank" rel="noreferrer">
-                <img src={photo} alt={`${stage.toLowerCase()} condition photo ${index + 1}`} loading="lazy" className="size-14 rounded object-cover" />
+                <img decoding="async" src={photo} alt={`${stage.toLowerCase()} condition photo ${index + 1}`} loading="lazy" className="size-14 rounded object-cover" />
               </a>)}</div>
             </> : <p className="opacity-75">Awaiting record</p>}
           </div>;

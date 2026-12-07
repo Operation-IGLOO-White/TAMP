@@ -128,7 +128,7 @@ function TruckDetail() {
               <span>Fleet intelligence</span><span className="size-1 rounded-full bg-signal" />
               <span>{BODY_TYPE_LABEL[truck.bodyType]}</span>
             </div>
-            <img
+            <img decoding="async" loading="lazy"
               src={fleetVehicleAsset(truck)}
               alt={`${truck.registration} profile`}
               className="relative h-48 w-full object-contain drop-shadow-[0_18px_18px_rgba(0,0,0,.2)] transition-transform duration-700 hover:-translate-y-1 hover:scale-[1.03] sm:h-64"
