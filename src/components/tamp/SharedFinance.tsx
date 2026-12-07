@@ -21,7 +21,7 @@ export function SharedFinance({ mode }: { mode: "owner" | "carrier" | "admin" })
   const groups = useMemo(() => {
     const result = new Map<string, SharedInvoice[]>();
     for (const invoice of query.data ?? []) {
-      if (status !== "ALL" && (status === "HOLD" ? !invoice.holdReason : invoice.status !== status)) continue;
+      if (status !== "ALL" && (status === "HOLD" ? !(invoice.holdReason || invoice.exceptionHolds?.length) : invoice.status !== status)) continue;
       if (search && ![invoice.invoiceNumber, invoice.customerName, invoice.supplierName, invoice.loadId, invoice.journeyId].join(" ").toLowerCase().includes(search.toLowerCase())) continue;
       const key = JSON.stringify([invoice.journeyId, invoice.customerId, invoice.supplierId]);
       result.set(key, [...(result.get(key) ?? []), invoice]);
@@ -48,7 +48,7 @@ export function SharedFinance({ mode }: { mode: "owner" | "carrier" | "admin" })
       {canManage && <button disabled={busy} onClick={() => void reconcile()} className={`${field} font-bold disabled:opacity-50`}>Reconcile delivered shipments</button>}
     </div>
     <div className="grid gap-3 p-4 sm:grid-cols-3">
-      {[["Awaiting customer payment", money(outstanding)], [mode === "owner" ? "Paid, awaiting settlement" : "Pending transporter payout", money(pending)], ["Settlement holds", String(rows.filter(i => i.holdReason && i.status !== "VOID").length)]].map(([label, value]) => <div key={label} className="rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-2 font-mono text-xl font-bold">{value}</p></div>)}
+      {[["Awaiting customer payment", money(outstanding)], [mode === "owner" ? "Paid, awaiting settlement" : "Pending transporter payout", money(pending)], ["Settlement holds", String(rows.filter(i => (i.holdReason || i.exceptionHolds?.length) && i.status !== "VOID").length)]].map(([label, value]) => <div key={label} className="rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-2 font-mono text-xl font-bold">{value}</p></div>)}
     </div>
     <div className="flex flex-wrap gap-3 border-y border-border p-4">
       <input aria-label="Search shared invoices" placeholder="Search invoice, company or journey" value={search} onChange={e => setSearch(e.target.value)} className={`${field} min-w-0 flex-1`} />
@@ -73,7 +73,7 @@ function InvoiceCard({ invoice, canManage }: { invoice: SharedInvoice; canManage
   const change = () => { setRequestId(crypto.randomUUID()); setConfirmed(false); };
   const allowed: SettlementAction[] = [];
   if (invoice.status === "ISSUED") allowed.push("RECORD_PAYMENT", "VOID");
-  if (invoice.status === "PAID" && !invoice.holdReason) allowed.push("RELEASE_PAYOUT");
+  if (invoice.status === "PAID" && !invoice.holdReason && !invoice.exceptionHolds?.length) allowed.push("RELEASE_PAYOUT");
   if (["ISSUED", "PAID"].includes(invoice.status)) allowed.push(invoice.holdReason ? "RELEASE_HOLD" : "HOLD");
   const selected = allowed.includes(operation) ? operation : allowed[0];
   const perform = async () => {
@@ -90,6 +90,7 @@ function InvoiceCard({ invoice, canManage }: { invoice: SharedInvoice; canManage
     <div className="flex flex-wrap justify-between gap-2 border-b border-dashed border-border p-4"><div><h3 className="text-xl font-black italic">SHIPMENT INVOICE</h3><p className="mt-1 break-all font-mono text-xs">{invoice.invoiceNumber}</p></div><span className="self-start rounded-lg bg-signal/15 px-3 py-1 text-xs font-bold">{invoice.status}</span></div>
     <div className="space-y-3 p-4 text-sm"><p className="break-words">{invoice.origin} → {invoice.destination}</p><p className="break-all font-mono text-[10px] text-muted-foreground">Shipment {invoice.loadId} · Waybill {invoice.waybillNumber}</p><p className="text-xs text-muted-foreground">Issued {date(invoice.issuedAt)} · Due {date(invoice.dueAt)} · Delivery proof recorded</p>
       <dl className="grid grid-cols-2 gap-2"><dt>Freight subtotal</dt><dd className="text-right font-mono">{money(invoice.subtotal)}</dd><dt>VAT (15%)</dt><dd className="text-right font-mono">{money(invoice.vatAmount)}</dd><dt className="font-bold">Total</dt><dd className="text-right font-mono font-bold">{money(invoice.total)}</dd>{invoice.platformFee !== undefined && <><dt>Platform fee</dt><dd className="text-right font-mono">{money(invoice.platformFee)}</dd><dt>Transporter payout</dt><dd className="text-right font-mono">{money(invoice.carrierPayout ?? 0)}</dd></>}</dl>
+      {!!invoice.exceptionHolds?.length && <p role="status" className="rounded-lg bg-warning/10 p-3 text-xs">Payout blocked: {invoice.exceptionHolds.length} unresolved shipment issue(s). Operations must resolve them; clearing a manual finance hold cannot override this.</p>}
       {invoice.holdReason && <p role="status" className="rounded-lg bg-warning/10 p-3 text-xs">Settlement on hold: {invoice.holdReason}</p>}
       <details><summary className="cursor-pointer text-xs font-bold text-signal">Payment and settlement history</summary><ol className="mt-2 space-y-2 text-xs">{invoice.events.map((event, index) => <li key={index}>{event.action.replaceAll("_", " ")} · {date(event.at)}{event.reference && <span> · {event.reference}</span>}{event.note && <p className="text-muted-foreground">{event.note}</p>}</li>)}</ol></details>
       {canManage && allowed.length > 0 && <div className="space-y-3 border-t border-dashed border-border pt-3"><p className="text-xs text-muted-foreground">Record payments made outside TAMP. These actions do not transfer money.</p><select disabled={busy} aria-label="Settlement action" value={selected} onChange={e => { setOperation(e.target.value as SettlementAction); change(); }} className={`${field} w-full`}>{allowed.map(action => <option key={action} value={action}>{labels[action]}</option>)}</select>

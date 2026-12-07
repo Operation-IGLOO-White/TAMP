@@ -239,6 +239,194 @@ retries, customer and driver isolation, immutable invoice prices, VAT cent round
 missing-proof rollback, repeated reconciliation, admin-only settlement, payout
 holds, idempotent finance requests and independent invoice voiding.
 
-Still pending: refunds/credit notes, automatic payment integrations and shared
-journey cancellation after activation. Browser/device verification is separate
+At the end of Phase 5, remaining work included refunds/credit notes, automatic
+payment integrations and shared journey cancellation after activation. Browser/device verification is separate
 from the backend integration suite and production frontend build.
+
+## Phase 6 — cancellation and operational exceptions
+
+### Before departure
+
+Use **Cancel shipment** in a shared shipment's waybill workspace, or **Cancel entire
+journey** in the transporter's shared Dispatch card. A reason and explicit
+confirmation are required. Freight Owners can cancel only shipments belonging to
+their active organisation. Transporters and authorised platform operations admins
+can cancel the whole journey. Drivers report problems rather than cancel contracts.
+
+A customer can close the load or explicitly return it to matching. A transporter
+cancelling its commitment returns the customer's load to POSTED, rather than
+cancelling the customer's demand. Normal availability, schedule and compliance rules
+still determine whether a reposted load can receive matches.
+
+Cancelling one shipment marks only its allocation CANCELLED and its stops SKIPPED.
+The other shipment stays reserved. An existing driver offer is withdrawn, the
+remaining road route must be validated against the accepted schedule and distance,
+and a fresh driver offer must be accepted before departure. Use **Validate remaining
+route**, then assign a driver through the normal shared Dispatch selector. Original
+rates and handover history remain unchanged. Completed deliveries are never removed.
+
+Cancelling the final shipment closes the shared journey and agreement and releases
+the truck. The truck becomes AVAILABLE if always available or its configured
+availability has not expired; otherwise it becomes OFFLINE. This does not bypass
+matching eligibility or compliance checks. Cancelled journeys leave active Dispatch
+queues and remain in shared history.
+
+### After departure or pickup
+
+Drivers, transporters and customers can **Report an issue**: delay, breakdown,
+failed delivery or another problem. They choose one visible shipment or all visible
+shipments and enter a reason. A non-completed journey pauses as EXCEPTION; cargo,
+truck and driver remain committed. GPS updates continue, but departure, pickup and
+delivery actions are blocked until review. A completed shipment can receive an issue
+without reopening its delivery status.
+
+Platform administrators review these under **Operations Control → Shared shipment
+issues**. A resolution requires `incidents.manage`, a resolution explanation and
+confirmation. All open issues must be resolved before a paused journey resumes its
+previous state. Resolved issues remain available using **Include resolved issues**.
+Administrators receive a notification linking to that workspace; affected companies
+and the driver receive their own notifications.
+
+Resolution confirms that the original vehicle/driver can safely continue. A vehicle
+replacement or transfer of cargo already collected is **not automated**: it requires
+a separately agreed custody/recovery process. Driver reassignment remains available
+before departure, after any outstanding issues and route validation are cleared.
+
+### Billing and privacy
+
+Every open issue places an automatic settlement hold on its affected shipment's
+invoice. An issue reported before invoice creation is also captured when billing is
+later reconciled. Other customers' invoices remain independently payable. Clearing
+a manual finance hold cannot bypass an unresolved operational issue. Resolving an
+issue removes only its automatic hold; any separate manual finance hold remains.
+Already settled amounts are not reversed, and this phase does not create refunds.
+
+Customers see only their own allocations and associated issues. Other customers'
+shipment identifiers, locations and shipment-specific issues are not exposed across tenants.
+Actions use revision checks, per-user request IDs, transaction locks and audit
+records so duplicate or stale requests cannot cancel a second shipment or advance
+the journey accidentally.
+
+### Deployment and verification
+
+No additional database migration is required for Phase 6; its state uses the existing
+shared journey and invoice records. The previous shared invoice migration must
+already be applied (`alembic upgrade head`). Deploy frontend and backend together.
+Only the isolated local test database is used for integration testing.
+
+The regression suite covers one-shipment cancellation, cancelled-stop skipping,
+remaining-route validation, fresh driver acceptance, completion of the remaining
+shipment, full cancellation and capacity release, reason/revision/retry checks,
+company privacy, pauses with multiple issues, operations-only resolution and
+independent invoice payout holds. Real-device/browser testing and physical cargo
+recovery remain separate from this automated coverage.
+
+Phase 6 verification: 31 shared-load backend tests passed against the isolated
+PostgreSQL test database; 10 frontend notification-selector/error-formatting tests
+passed; TypeScript and the production build passed. No browser or physical-device
+end-to-end run was performed for this phase.
+
+### Shared-load browser test
+
+Run against a dedicated local test database (the runner migrates and resets it):
+
+```bash
+export TEST_DATABASE_URL=postgresql+asyncpg://USER:PASSWORD@localhost:5432/tamp_test
+npm run test:shared-loads:browser
+```
+
+Use `npm run test:shared-loads` for headless execution. The browser suite uses
+separate Transporter, two Freight Owner and mobile Driver sessions. It checks
+separate prices and approvals, customer isolation, one shared dispatch assignment,
+driver acceptance, ordered pickup/delivery, independent shipment completion and
+separate invoices. Account, truck and load creation are seeded setup fixtures.
+
+The local routing protocol fixture exercises route signing/validation without
+calling a live routing provider; browser GPS is simulated at each handover.
+This does not verify live road directions, external map tiles, physical GPS,
+registration uploads, cancellation, incident resolution or bank transfers.
+
+Browser verification on 7 December 2026: **1 full-stack Chromium test passed**
+(41.7 seconds, headed/slowed browser). Production TypeScript/build also passed.
+The run found a pickup GPS acquisition stall while live tracking was active;
+handover now accepts an accurate browser fix up to five seconds old. The final
+run completed all four handovers and issued the two independent invoices.
+
+## Phase 7 — Shared shipment operations and delivery feedback
+
+### Tracking and alerts
+
+Open a shared shipment from **Matches & Offers → Shared agreements**, its load
+workspace, or Dispatch. **Show tracking map** displays the last driver position
+and the stops visible to the signed-in company. Another customer's locations,
+shipment IDs, prices and feedback are not included in that customer's response.
+Location is shown only during an active journey, and ends for a customer when
+their own shipment is delivered or cancelled. GPS older than two minutes is
+labelled delayed. Browser tracking still requires location permission, HTTPS
+(or localhost), and the driver page remaining active; a browser cannot guarantee
+background tracking when the device suspends it.
+
+ETAs accumulate the remaining validated route durations and handling time against
+the agreed schedule. They are clearly labelled schedule estimates, **not live
+traffic ETAs**. A paused journey remains marked for operations review.
+The current driver location is a marker; the customer map does not invent a
+straight-line road route or expose another customer's private stops.
+
+Departure, collection and delivery generate private in-app notifications for the
+relevant customer organisation and transporter operations. GPS processing sends
+one delay notification per shipment when a pending stop is more than 15 minutes
+behind its agreed schedule. Repeated GPS updates do not repeat that alert.
+These are inbox notifications using the existing delivery mechanism; push/SMS and
+alerts without an active GPS session are outside this change.
+
+### Ratings and history
+
+Freight Owners open **Delivery History → Shared delivery history**, expand the
+shipment waybill, and choose separate 1–5 star ratings for the transporter and
+driver. Feedback is optional. Clicking a star changes the selection; nothing is
+saved until **Submit delivery ratings** is clicked. Only the customer company
+that owns a delivered shipment can submit, once per shipment. Identical retries
+are safe; different feedback cannot overwrite a submitted rating.
+
+Transporters and the assigned driver can see feedback on the relevant waybill.
+The existing overall reputation summary combines ordinary freight ratings and
+shared-delivery ratings, retaining the existing minimum of three ratings before
+publishing an average. Drivers have **Active shared jobs / Shared job history**
+controls, so completed work no longer crowds the active list.
+
+### Cancellation, recovery and settlement verification
+
+The extended browser suite covers removing one shipment before departure,
+revalidating the remaining route, issuing a fresh driver offer and completing only
+the remaining shipment. It also checks that rating selections remain unsaved until
+submission, customer tracking stays scoped, an operational issue blocks only its
+shipment's payout, and administrator resolution permits settlement.
+
+Cancellation remains independent per shipment. Cargo that has already been
+collected requires operational review; this update does not automate cargo
+transfer, replacement vehicles, refunds or bank transfers. Finance actions record
+external payment and payout references; they do not move money.
+
+No new migration is needed for Phase 7. Ratings and alert state use the existing
+shared journey record. Deploy frontend and backend together, with all previously
+required migrations applied.
+
+### Verification — 7 December 2026
+
+- Production frontend build and 10 selector/error unit checks passed.
+- Both Chromium full-stack scenarios passed (67 seconds): independent deliveries,
+  scoped tracking, explicit feedback submission, invoice issue/payment/hold and
+  settlement; plus single-shipment cancellation and remaining-route recovery.
+- Eighteen shared-load backend regression checks passed across recommendations,
+  agreements, journeys, finance, exceptions and operations.
+- Seven older ordinary-freight workflow tests remain blocked at setup because
+  their trucks have not passed the now-required vehicle review. This is not a
+  claim that the full backend suite passes.
+
+The browser scenarios use an isolated local PostgreSQL test database, simulated
+GPS and a local routing response fixture. They do not verify production routing,
+real-device GPS or external bank transfers.
+
+The final focused operations suite also passed all five checks, including combined
+ordinary-freight and shared-delivery reputation totals. Test services and the
+isolated PostgreSQL instance were stopped after verification.

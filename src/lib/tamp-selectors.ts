@@ -43,6 +43,7 @@ export type NotifTarget =
         | "/owner/billing#shared-invoices"
         | "/transporter/earnings#shared-invoices"
         | "/admin/finance#shared-invoices"
+        | "/admin/oversight#shared-issues"
         | "/driver?shared=1"
         | "/owner/offers#shared-agreements"
         | "/transporter/engagements#shared-agreements"
@@ -87,7 +88,7 @@ export function notificationTarget(
   data: { matches: Match[]; trips: Trip[]; disputes: Dispute[] },
 ): NotifTarget {
   if (n.subjectType === "SHARED_INVOICE") return {kind:"route",to:role === "ADMIN" ? "/admin/finance#shared-invoices" : role === "TRANSPORTER" ? "/transporter/earnings#shared-invoices" : "/owner/billing#shared-invoices"};
-  if (n.subjectType === "SHARED_JOURNEY") return {kind:"route",to:role === "DRIVER" ? "/driver?shared=1" : "/transporter/dispatch"};
+  if (n.subjectType === "SHARED_JOURNEY") return {kind:"route",to:role === "ADMIN" ? "/admin/oversight#shared-issues" : role === "DRIVER" ? "/driver?shared=1" : "/transporter/dispatch"};
   if (n.subjectType === "SHARED_LOAD") {
     return {kind:"route",to:role === "FREIGHT_OWNER" ? "/owner/offers#shared-agreements" : "/transporter/engagements#shared-agreements"};
   }

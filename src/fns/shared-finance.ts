@@ -10,6 +10,7 @@ export type SharedInvoice = {
   carrierPayout?: number; platformFee?: number; platformFeeRate?: number;
   waybillNumber: string; origin: string; destination: string; deliveryProofId: string;
   issuedAt: string; dueAt: string; paidAt: string | null; paidOutAt?: string | null;
+  exceptionHolds?: {id:string;kind:string}[];
   holdReason: string | null;
   events: { action: string; at: string; reference?: string; note?: string | null }[];
 };

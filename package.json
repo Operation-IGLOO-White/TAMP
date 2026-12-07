@@ -21,7 +21,10 @@
     "test:e2e:fullstack:browser": "PLAYWRIGHT_DEMO=1 bash scripts/run-fullstack-e2e.sh --headed",
     "test:e2e:two-view": "PLAYWRIGHT_TWO_VIEW=1 playwright test tests/two-party-showcase.spec.ts --project=chromium --headed --workers=1",
     "test:return-loads": "TAMP_E2E_SUITE=return-loads bash scripts/run-fullstack-e2e.sh return-loads.spec.ts",
-    "test:return-loads:browser": "PLAYWRIGHT_DEMO=1 TAMP_E2E_SUITE=return-loads bash scripts/run-fullstack-e2e.sh return-loads.spec.ts --headed"
+    "test:return-loads:browser": "PLAYWRIGHT_DEMO=1 TAMP_E2E_SUITE=return-loads bash scripts/run-fullstack-e2e.sh return-loads.spec.ts --headed",
+    "test:shared-loads": "TAMP_E2E_SUITE=shared-loads bash scripts/run-fullstack-e2e.sh shared-loads.spec.ts",
+    "test:shared-loads:browser": "PLAYWRIGHT_DEMO=1 TAMP_E2E_SUITE=shared-loads bash scripts/run-fullstack-e2e.sh shared-loads.spec.ts --headed",
+    "test:contracts": "TAMP_E2E_SUITE=contracts bash scripts/run-fullstack-e2e.sh contracts.spec.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

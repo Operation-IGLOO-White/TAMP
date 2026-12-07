@@ -1,0 +1,9 @@
+# Local authenticated contract matching request.
+# Set baseUrl and contractId, and supply your local session cookie privately.
+# Expected: HTTP 200; previewOnly=true; covered + shortfall == required.
+# Other organisation's contract: 404. weightKg=0: 400.
+POST {{baseUrl}}/api/v1/freight-contracts/{{contractId}}/recommendations
+Content-Type: application/json
+X-TAMP-Request: 1
+
+{"weightKg":25000,"pickupWindowHours":6}

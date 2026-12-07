@@ -28,7 +28,9 @@ with socket.socket() as listener:
 PYPORT
 
 BACKEND_PID=""
+ROUTING_PID=""
 cleanup() {
+  if [[ -n "$ROUTING_PID" ]]; then kill "$ROUTING_PID" 2>/dev/null || true; wait "$ROUTING_PID" 2>/dev/null || true; fi
   if [[ -n "$BACKEND_PID" ]]; then kill "$BACKEND_PID" 2>/dev/null || true; wait "$BACKEND_PID" 2>/dev/null || true; fi
 }
 trap cleanup EXIT INT TERM
@@ -50,8 +52,19 @@ export SMTP_HOST=""
 export UPLOAD_PATH=/tmp/tamp-e2e-uploads
 export LOG_PATH="/tmp/tamp-e2e-logs"
 "$BACKEND_DIR/.venv/bin/python" -m alembic upgrade head
-if [[ "${TAMP_E2E_SUITE:-}" == "return-loads" ]]; then
+if [[ "${TAMP_E2E_SUITE:-}" == "contracts" ]]; then
+  PYTHONPATH="$BACKEND_DIR" "$BACKEND_DIR/.venv/bin/python" "$FRONTEND_DIR/scripts/seed-contract-e2e.py"
+elif [[ "${TAMP_E2E_SUITE:-}" == "return-loads" ]]; then
   PYTHONPATH="$BACKEND_DIR" "$BACKEND_DIR/.venv/bin/python" "$FRONTEND_DIR/scripts/seed-return-load-e2e.py"
+elif [[ "${TAMP_E2E_SUITE:-}" == "shared-loads" ]]; then
+  export ROUTING_PROVIDER=valhalla
+  export TAMP_E2E_ROUTING_PORT="${TAMP_E2E_ROUTING_PORT:-5518}"
+  export VALHALLA_URL="http://127.0.0.1:$TAMP_E2E_ROUTING_PORT"
+  PYTHONPATH="$BACKEND_DIR" "$BACKEND_DIR/.venv/bin/python" "$FRONTEND_DIR/scripts/seed-shared-load-e2e.py"
+  "$BACKEND_DIR/.venv/bin/python" "$FRONTEND_DIR/scripts/shared-routing-fixture.py" > /tmp/tamp-e2e-routing.log 2>&1 &
+  ROUTING_PID=$!
+  sleep 0.5
+  kill -0 "$ROUTING_PID" 2>/dev/null || { cat /tmp/tamp-e2e-routing.log; exit 1; }
 else
   "$BACKEND_DIR/.venv/bin/python" -m scripts.seed_e2e
 fi

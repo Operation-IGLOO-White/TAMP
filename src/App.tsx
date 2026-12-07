@@ -24,6 +24,7 @@ const Page17 = lazy(() => import("@/pages/owner/history"));
 const Page18 = lazy(() => import("@/pages/owner/loads/$loadId"));
 const Page19 = lazy(() => import("@/pages/owner/index"));
 const Page20 = lazy(() => import("@/pages/owner/profile"));
+const ContractWorkspace = lazy(() => import("@/pages/owner/contracts"));
 const PublicLanding = lazy(() => import("@/pages/landing"));
 const Page21 = lazy(() => import("@/pages/index"));
 const Page22 = lazy(() => import("@/pages/register"));
@@ -243,6 +244,7 @@ export default function App() {
               path="/owner/offers"
               element={<RequireRole role={"FREIGHT_OWNER"} permission="matches.read"><Page49 /></RequireRole>}
             />
+            <Route path="/owner/contracts" element={<RequireRole role="FREIGHT_OWNER" permission="loads.read"><ContractWorkspace /></RequireRole>} />
             <Route
               path="/owner/insights"
               element={<RequireRole role={"FREIGHT_OWNER"} permission="finance.read"><Page48 /></RequireRole>}

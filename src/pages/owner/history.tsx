@@ -1,3 +1,5 @@
+import { useSharedJourneys } from "@/fns/shared-journeys";
+import { SharedShipmentHistory } from "@/components/tamp/SharedJourneyViews";
 import { CharterRecords } from "@/components/tamp/CharterRecords";
 
 import { Link } from "@/lib/nav";
@@ -16,8 +18,10 @@ import { useTamp } from "@/context/TampContext";
 function HistoryPage() {
   const { loads, matches, trips, trucks, parties, ratings, disputes, me } = useTamp();
 
+  const shared = useSharedJourneys();
+  const sharedLoadIds = new Set(shared.data?.flatMap(job => job.allocations.map(a => a.loadId)) ?? []);
   const done = loads
-    .filter((l) => l.status === "COMPLETED" || l.status === "CLOSED")
+    .filter((l) => (l.status === "COMPLETED" || l.status === "CLOSED") && !sharedLoadIds.has(l.id))
     .map((load) => {
       const match = confirmedMatchForLoad(load.id, matches);
       const trip = tripForMatch(match?.id, trips);
@@ -36,7 +40,7 @@ function HistoryPage() {
       <PageHeader title="History" />
 
       <div className="space-y-6 p-6">
-        <CharterRecords />
+        <SharedShipmentHistory historyOnly /><CharterRecords />
         {done.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border p-12 text-center">
             <History className="size-8 text-muted-foreground" />

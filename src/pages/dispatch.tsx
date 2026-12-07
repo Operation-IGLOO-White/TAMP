@@ -34,7 +34,7 @@ export default function DispatchPage() {
   const [params, setParams] = useSearchParams();
   const focusedTrip = params.get("tripId");
   const sharedQuery=useSharedJourneys();
-  const sharedJobs=(sharedQuery.data??[]).filter(job=>job.isTransporter&&job.status!=="COMPLETED");
+  const sharedJobs=(sharedQuery.data??[]).filter(job=>job.isTransporter&&!["COMPLETED","CANCELLED"].includes(job.status));
   const tamp = useTamp();
   const { me, authParty, trips, matches, loads, trucks, parties, dispatches, updateDispatch } = tamp;
   const carrierMode = authParty?.permissions?.includes("dispatch.manage") ?? false;

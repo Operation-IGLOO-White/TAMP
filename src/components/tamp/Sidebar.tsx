@@ -99,6 +99,7 @@ const NAV_BY_ROLE: Record<Role, NavItem[]> = {
         { to: "/owner/history", label: "Delivery History", icon: History, permission: "trips.read" },
       ],
     },
+    { to: "/owner/contracts", label: "Contracts", icon: ClipboardList, permission: "loads.read" },
     { to: "/owner/billing", label: "Billing", icon: WalletCards, permission: "finance.read" },
     { to: "/owner/insights", label: "Rates & Reporting", icon: BarChart3, permission: "finance.read" },
     { to: "/messages", label: "Messages", icon: MessageCircle, permission: "messages.read" },

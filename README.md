@@ -147,3 +147,19 @@ For a slow, visible Chromium demonstration: `npm run test:return-loads:browser`.
 Both require a **dedicated** `TEST_DATABASE_URL` and reset its data. See
 [return-load browser verification](docs/TAMP-RETURN-LOAD-VERIFICATION.md#automated-browser-journey)
 for setup, coverage and limitations.
+
+## Contract workspace
+
+Freight Owners can open **Contracts** to create and edit private ongoing freight
+requirements, review a waybill-style brief and archive drafts with a reason.
+Apply the backend migration with `alembic upgrade head` before using this page.
+This foundation does not reserve trucks or automatically post loads.
+See [Contract workspace scope, API and deployment](docs/TAMP-CONTRACT-WORKSPACE.md).
+
+Run the desktop/mobile browser checks against a **disposable test database**:
+
+```bash
+TEST_DATABASE_URL=postgresql+asyncpg://user:password@localhost:5432/tamp_test npm run test:contracts
+```
+
+This command resets the selected test database. Never point it at production.

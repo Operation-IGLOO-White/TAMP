@@ -3,11 +3,15 @@ import { useTamp } from "@/context/TampContext";
 import { responseError } from "@/lib/api-errors";
 import type { Place, Money, TruckPosting } from "@/types/domain";
 export type SharedJourney = {
+ livePosition?:{lat:number;lng:number;accuracyM:number;at:string};
+ tracking?:Record<string,{pickupEta?:string;deliveryEta?:string;delayMinutes?:number;paused:boolean;locationStatus:string;etaBasis:string}>;
+ canCancel?:boolean;isAdmin?:boolean;routeNeedsReview?:boolean;
+ exceptions?:{id:string;kind:string;status:string;reason:string;reportedAt:string;resolution?:string;loadIds:string[]}[];
  id:string;agreementId:string;status:string;revision:number;nextStop:number;progressPct:number;
  driverId:string|null;driverName:string|null;isDriver:boolean;isTransporter:boolean;reason:string|null;
  truck:Pick<TruckPosting,"id"|"registration"|"bodyType">;
  stops:{kind:string;loadId?:string;place?:Place;status:string;arrivalAt:string;sharedStop?:boolean}[];
- allocations:{loadId:string;invoiceId?:string;waybillNumber:string;status:string;progressPct:number;rate?:Money;pickupProof:Proof|null;deliveryProof:Proof|null}[];
+ allocations:{loadId:string;canRate?:boolean;rating?:{companyStars:number;driverStars:number;comment:string;at:string};cancelReason?:string;cancelledAt?:string;invoiceId?:string;waybillNumber:string;status:string;progressPct:number;rate?:Money;pickupProof:Proof|null;deliveryProof:Proof|null}[];
 };
 type Proof={recipientName:string;at:string;kind:string;loadId:string;lat:number;lng:number};
 export async function journeyRequest<T>(path:string,data?:unknown):Promise<T>{

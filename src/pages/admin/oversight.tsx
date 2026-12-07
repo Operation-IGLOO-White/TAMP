@@ -1,3 +1,4 @@
+import { SharedShipmentHistory } from "@/components/tamp/SharedJourneyViews";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -96,6 +97,7 @@ function OversightPage() {
   return (
     <AppShell>
       <PageHeader title="Operations Control" />
+      <div id="shared-issues" className="p-4 sm:p-6"><SharedShipmentHistory issuesOnly/></div>
       <div className="space-y-6 bg-background p-4 sm:p-6">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Metric

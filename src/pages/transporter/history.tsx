@@ -1,3 +1,4 @@
+import { SharedShipmentHistory } from "@/components/tamp/SharedJourneyViews";
 import { CharterRecords } from "@/components/tamp/CharterRecords";
 import { CharterDriverJobs } from "@/components/tamp/CharterDriverJobs";
 
@@ -29,7 +30,7 @@ function HistoryPage() {
       <PageHeader title="History" />
 
       <div className="space-y-3 p-6">
-        {role === "DRIVER" ? <CharterDriverJobs historyOnly /> : <CharterRecords />}
+        <SharedShipmentHistory historyOnly />{role === "DRIVER" ? <CharterDriverJobs historyOnly /> : <CharterRecords />}
         {done.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border p-12 text-center">
             <History className="size-8 text-muted-foreground" />
