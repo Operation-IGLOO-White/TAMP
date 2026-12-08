@@ -20,7 +20,7 @@ async function capture(page: Page, name: string, description: string) {
   await page.waitForTimeout(2500);
   // Dismiss transient inbox toasts through their normal close action so evidence is unobstructed.
   const closeToasts = page.locator('[data-sonner-toast]:not([data-removed="true"]) button[data-close-button]');
-  for (let index = 0; index < 8 && await closeToasts.count(); index++) {
+  for (let index = 0; index < 8 && await closeToasts.count() && await page.locator("dialog[open]").count() === 0; index++) {
     const close = closeToasts.first();
     if (await close.isVisible()) await close.click(); else break;
   }
@@ -42,7 +42,7 @@ async function login(browser: Browser, role: "carrier" | "owner" | "driver" | "o
 }
 async function reservations(page: Page, role: "owner" | "carrier") {
   await page.goto(role === "owner" ? "/owner/offers#return-reservations" : "/transporter/engagements#return-reservations");
-  return page.locator("#return-reservations");
+  return role === "owner" ? page.locator("article[data-reservation-id]").first() : page.locator("#return-reservations");
 }
 async function propose(page: Page) {
   await page.goto("/transporter/engagements#return-reservations");
@@ -58,11 +58,13 @@ async function propose(page: Page) {
 }
 async function approve(page: Page) {
   const panel = await reservations(page, "owner");
-  await panel.getByRole("button", { name: "Review terms and history" }).click();
+  await expect(page.getByRole("tab", { name: "Return loads", exact: true })).toHaveCount(0);
+  await expect(panel.getByRole("img")).toBeVisible();
+  await panel.getByRole("button", { name: "Review route & terms" }).click();
   await panel.getByRole("checkbox").check();
   await capture(page, "04-freight-owner-review", "Freight Owner reviews the incoming reservation terms and consents.");
-  await panel.getByRole("button", { name: "Approve future reservation" }).click();
-  await expect(panel.getByText("Reserved after current trip", { exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: "Approve offer" }).click();
+  await expect(panel.getByText("Offer approved", { exact: true })).toBeVisible();
   await capture(page, "05-reserved", "Both parties approved. A future slot is reserved while the current delivery continues.");
 }
 async function state(page: Page) {
@@ -196,10 +198,11 @@ test.describe("return-load lifecycle with the real backend", () => {
       fixture("delay");
       await carrier.page.reload();
       const panel = await reservations(carrier.page, "carrier");
-      await panel.getByRole("button", { name: "Review terms and history" }).click();
+      await panel.getByRole("button", { name: "Review route & terms" }).click();
       await panel.getByText("Notification delivery (in-app inbox)").click();
       await expect(panel.getByText(/Pickup risk/).first()).toBeVisible();
       await capture(carrier.page, "18-delay-risk-and-receipts", "A simulated delay produces a pickup-risk warning and private in-app notification receipts.");
+      await carrier.page.getByRole("button", { name: "Close review", exact: true }).click();
       await panel.getByRole("button", { name: "Cancel reservation", exact: true }).click();
       await panel.getByLabel("Reason", { exact: false }).fill("Replacement required after current trip delay");
       await capture(carrier.page, "19-cancel-with-reason", "Transporter cancels a future reservation with an explicit reason after delay.");
@@ -207,7 +210,7 @@ test.describe("return-load lifecycle with the real backend", () => {
       await expect.poll(async () => (await state(carrier.page))[0].status).toBe("CANCELLED");
       await owner.page.reload();
       await reservations(owner.page, "owner");
-      await expect(owner.page.getByText("No pending return-load reservations.")).toBeVisible();
+      await expect(owner.page.getByText("No pending matches or offers", { exact: true })).toBeVisible();
       await capture(owner.page, "20-cancellation-releases-reservation", "The cancelled reservation leaves the Freight Owner’s pending queue; history remains available.");
     } finally { await Promise.all([carrier.context.close(), owner.context.close(), other.context.close()]); }
   });

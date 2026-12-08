@@ -5,7 +5,6 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { SharedLoadAgreements } from "./SharedLoadAgreements";
 import { SharedLoadRecommendations } from "./SharedLoadRecommendations";
 import { ReturnLoadRecommendations } from "./ReturnLoadRecommendations";
-import { ReturnLoadReservations } from "./ReturnLoadReservations";
 
 /** Hash-backed tabs keep inbox and direct links on the right panel. */
 export function LoadPlanningTabs({ transporter = false }: { transporter?: boolean }) {
@@ -16,7 +15,7 @@ export function LoadPlanningTabs({ transporter = false }: { transporter?: boolea
   const tabs = [
     ...(transporter ? [{ key: "shared-loads", label: "Shared loads" }] : []),
     { key: "shared-agreements", label: "Shared agreements" },
-    { key: "return-reservations", label: "Return loads" },
+    ...(transporter ? [{ key: "return-reservations", label: "Return loads" }] : []),
   ];
   const active = tabs.findIndex((tab) => `#${tab.key}` === location.hash);
   const selected = active < 0 ? 0 : active;
@@ -88,10 +87,8 @@ export function LoadPlanningTabs({ transporter = false }: { transporter?: boolea
               <SharedLoadAgreements />
               <SharedShipmentHistory />
             </div>
-          ) : transporter ? (
-            <ReturnLoadRecommendations query={returnLoads} />
           ) : (
-            <ReturnLoadReservations />
+            <ReturnLoadRecommendations query={returnLoads} />
           )}
         </div>
       ))}

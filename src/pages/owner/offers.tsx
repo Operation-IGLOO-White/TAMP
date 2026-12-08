@@ -1,3 +1,5 @@
+import { useReturnReservations } from "@/lib/use-return-reservations";
+import { ReturnLoadReservations } from "@/components/tamp/ReturnLoadReservations";
 import { useContractLoads } from "@/components/tamp/contracts/contract-loads";
 import { ContractFilter } from "@/components/tamp/contracts/ContractFilter";
 import { LoadPlanningTabs } from "@/components/tamp/LoadPlanningTabs";
@@ -36,6 +38,9 @@ type FleetLoadPlan = { load: Load; carriers: FleetCarrierPlan[]; covered: number
 export default function OwnerOffers() {
   const { loads: allLoads, trucks, parties, matches, authParty, acceptMatch, acceptRequest, rejectMatch } = useTamp();
   const loads = useContractLoads(allLoads);
+  const reservations = useReturnReservations();
+  const incomingOffers = reservations.data?.filter((item) => item.incoming && ["REQUESTED", "RESERVED", "NEEDS_REVIEW"].includes(item.status) && loads.some((load) => load.id === item.loadId)) ?? [];
+  const pendingIncoming = incomingOffers.filter((item) => item.status === "REQUESTED").length;
   const canManage = hasPermission(authParty, "matches.manage");
   const [query, setQuery] = useState("");
   const [review, setReview] = useState<Candidate | null>(null);
@@ -51,8 +56,8 @@ export default function OwnerOffers() {
       const driver = parties.find((item) => item.id === truck?.driverId);
       if (load && truck && operator) result.set(`${load.id}:${truck.id}`, { load, truck, operator, ...(driver ? { driver } : {}), score: match.score, breakdown: match.breakdown, match, kind: match.initiatedBy === "TRANSPORTER" ? "REQUEST" : "SUGGESTION" });
     }
-    return [...result.values()].sort((a, b) => b.score - a.score);
-  }, [matches, postedLoads, trucks, parties]);
+    return [...result.values()].filter((candidate) => !reservations.data?.some((item) => item.incoming && ["REQUESTED", "RESERVED", "NEEDS_REVIEW"].includes(item.status) && item.loadId === candidate.load.id && item.truckId === candidate.truck.id)).sort((a, b) => b.score - a.score);
+  }, [matches, postedLoads, trucks, parties, reservations.data]);
 
   const visible = candidates.filter((item) => [item.load.reference, item.load.origin.label, item.load.destination.label, item.truck.registration, item.truck.make, item.truck.model, item.operator.companyName].filter(Boolean).join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   const fleetPlans = useMemo(() => buildFleetPlans(visible), [visible]);
@@ -66,10 +71,9 @@ export default function OwnerOffers() {
     <PageHeader title="Matches & Offers" />
     <div className="space-y-5 p-4 sm:p-6">
       <ContractFilter loads={allLoads} />
-      <LoadPlanningTabs />
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Summary label="Pending opportunities" value={pendingCandidates.length} icon={Truck} />
-        <Summary label="Transporter offers" value={requestCount} icon={PackageOpen} accent={requestCount > 0} />
+        <Summary label="Pending opportunities" value={pendingCandidates.length + pendingIncoming} icon={Truck} />
+        <Summary label="Transporter offers" value={requestCount + pendingIncoming} icon={PackageOpen} accent={requestCount + pendingIncoming > 0} />
         <Summary label="System suggestions" value={suggestionCount} icon={Star} />
         <Summary label="Awaiting transporter" value={awaitingTransporterCount} icon={ShieldCheck} accent={awaitingTransporterCount > 0} />
       </section>
@@ -78,15 +82,17 @@ export default function OwnerOffers() {
           <div><h2 className="font-black">Matches and allocations</h2><p className="mt-1 text-xs text-muted-foreground">Review pending matches and monitor accepted trucks awaiting confirmation from their transporter.</p></div>
           <label className="relative w-full sm:max-w-sm"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search load, truck or transporter" className="h-10 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm outline-none focus:border-signal" /></label>
         </div>
-        {visible.length === 0 ? (
+        {visible.length === 0 && incomingOffers.length === 0 ? (
           <div className="p-16 text-center"><Truck className="mx-auto size-9 text-muted-foreground" /><p className="mt-3 text-sm font-bold">No pending matches or offers</p><p className="mt-1 text-xs text-muted-foreground">New eligible trucks and transporter requests will appear here.</p></div>
         ) : (
           <div className="space-y-5 p-4">
+            <ReturnLoadReservations ownerMatches loadIds={loads.map((load) => load.id)} search={query} />
             {fleetPlans.map((plan) => <FleetPlanCard key={plan.load.id} plan={plan} canManage={canManage} onReview={setReview} onReject={(candidate) => rejectMatch(candidate.load.id, candidate.truck.id)} onBatchReview={(candidates) => setBatchReview({ load: plan.load, candidates: candidates.map(toBatchCandidate) })} />)}
             {singleTruckCandidates.length > 0 && <div className="grid gap-4 lg:grid-cols-2">{singleTruckCandidates.map((candidate) => <OfferCard key={`${candidate.load.id}:${candidate.truck.id}`} candidate={candidate} canManage={canManage} onReview={() => setReview(candidate)} />)}</div>}
           </div>
         )}
       </section>
+      <LoadPlanningTabs />
     </div>
     {review && <MatchReviewDialog load={review.load} truck={review.truck} actionLabel={review.kind === "REQUEST" ? "Approve offer" : "Accept match"} onClose={() => setReview(null)} onConfirm={(proof) => review.kind === "REQUEST" ? acceptRequest(review.load.id, review.truck.id, proof) : acceptMatch(review.load.id, review.truck.id, proof)} />}
     {batchReview && <BatchEngagementDialog load={batchReview.load} candidates={batchReview.candidates} onClose={() => setBatchReview(null)} onReviewCandidate={(candidate) => { const full = candidates.find((item) => item.load.id === batchReview.load.id && item.truck.id === candidate.truck.id); if (full) { setBatchReview(null); setReview(full); } }} onConfirm={(candidate, proof) => candidate.kind === "REQUEST" ? acceptRequest(batchReview.load.id, candidate.truck.id, proof) : acceptMatch(batchReview.load.id, candidate.truck.id, proof)} />}
