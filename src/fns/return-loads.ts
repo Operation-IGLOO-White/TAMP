@@ -43,6 +43,16 @@ export interface ReturnLoadsResponse {
   items: ReturnLoadRecommendation[];
   total: number;
   generatedAt: string;
+  diagnostics?: {
+    truckId: string;
+    registration: string;
+    parentTripStatus?: string;
+    currentDeliveryBy?: string | null;
+    readyAt?: string;
+    turnaroundMinutes?: number;
+    eligibleCount: number;
+    reasons: { code: string; message: string; count: number }[];
+  }[];
   trucks: { id: string; registration: string; preferences: ReturnLoadPreferences }[];
 }
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

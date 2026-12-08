@@ -176,6 +176,51 @@ export function ReturnLoadRecommendations({
                     recommendations.
                   </p>
                 )}
+                {query.data.diagnostics && query.data.diagnostics.length > 0 && (
+                  <details open={query.data.items.length === 0} className="rounded-xl border p-4">
+                    <summary className="cursor-pointer text-sm font-bold">
+                      Why a truck may not have a return load
+                    </summary>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Reserved for the outbound trip is expected. TAMP checks when that trip can
+                      finish, not whether the truck is currently near the next pickup. The delivery
+                      deadline is used conservatively; it is not a prediction based on the short
+                      driving distance.
+                    </p>
+                    <div className="mt-3 grid gap-3 lg:grid-cols-2">
+                      {query.data.diagnostics.map((check) => (
+                        <div
+                          key={check.truckId}
+                          className="rounded-lg border bg-muted/30 p-3 text-sm"
+                        >
+                          <p className="font-bold">{check.registration}</p>
+                          {check.currentDeliveryBy && (
+                            <p className="mt-2">
+                              Current delivery deadline: {date(check.currentDeliveryBy)}
+                            </p>
+                          )}
+                          {check.readyAt && (
+                            <p>
+                              Estimated free after turnaround: {date(check.readyAt)} (
+                              {check.turnaroundMinutes} minutes turnaround)
+                            </p>
+                          )}
+                          <p className="mt-2 font-semibold">
+                            {check.eligibleCount} suitable next loads
+                          </p>
+                          <ul className="mt-2 space-y-2 text-xs text-muted-foreground">
+                            {check.reasons.map((reason) => (
+                              <li key={`${reason.code}:${reason.message}`}>
+                                {reason.message}
+                                {reason.count > 1 ? ` (${reason.count} loads)` : ""}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
                 {authParty.permissions?.includes("trucks.manage") && (
                   <details>
                     <summary className="cursor-pointer text-sm font-bold">

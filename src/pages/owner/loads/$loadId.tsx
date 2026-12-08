@@ -269,7 +269,8 @@ function LoadDetail() {
     const deliveredAllocations = liveAllocations.filter((item) => item.trip && ["DELIVERED", "COMPLETED"].includes(item.trip.status));
     const driverReadyAllocations = liveAllocations.filter((item) => item.assignment?.status === "ACCEPTED");
     const exceptionAllocations = liveAllocations.filter((item) => item.incidents.length || ["DELAYED", "ACTION_REQUIRED"].includes(item.trip?.operationalStatus ?? ""));
-    const outstandingAllocations = Math.max(0, requiredAllocations - liveAllocations.length);
+    const shipmentCancelled = load.status === "CANCELLED";
+    const outstandingAllocations = shipmentCancelled ? 0 : Math.max(0, requiredAllocations - liveAllocations.length);
     const shipmentComplete = deliveredAllocations.length === requiredAllocations && outstandingAllocations === 0;
     const contractCanBeCancelled =
       canCancelTrips &&
@@ -413,7 +414,9 @@ function LoadDetail() {
                   />
                 </div>
                 <div className={`border-b border-border px-4 py-2 text-[10px] font-semibold ${shipmentComplete ? "bg-positive/10 text-positive" : "bg-steel/20 text-muted-foreground"}`}>
-                  {shipmentComplete
+                  {shipmentCancelled
+                    ? "Shipment cancelled — no replacement capacity is required."
+                    : shipmentComplete
                     ? `Shipment complete — all ${requiredAllocations} truck allocations delivered.`
                     : `${deliveredAllocations.length}/${requiredAllocations} delivered. The shipment remains open until every required allocation is delivered or an open slot is explicitly closed.`}
                 </div>
@@ -428,7 +431,7 @@ function LoadDetail() {
                           <img decoding="async" loading="lazy" src={fleetVehicleAsset(allocationTruck)} alt={`${allocationTruck.bodyType} ${allocationTruck.registration}`} className="h-full w-full object-contain p-1" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-sm font-black">{maskRegistration(allocationTruck.registration)}</span><span className={`rounded px-2 py-1 text-[9px] font-black uppercase ${cancelled ? "bg-danger/10 text-danger" : allocation.match.status === "ACCEPTED" ? "bg-signal/15 text-signal" : "bg-positive/10 text-positive"}`}>{cancelled ? "Cancelled · replacement needed" : (allocation.trip?.status ?? allocation.match.status).replaceAll("_", " ")}</span></div>
+                          <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-sm font-black">{maskRegistration(allocationTruck.registration)}</span><span className={`rounded px-2 py-1 text-[9px] font-black uppercase ${cancelled ? "bg-danger/10 text-danger" : allocation.match.status === "ACCEPTED" ? "bg-signal/15 text-signal" : "bg-positive/10 text-positive"}`}>{cancelled ? (shipmentCancelled ? "Cancelled" : "Cancelled · replacement needed") : (allocation.trip?.status ?? allocation.match.status).replaceAll("_", " ")}</span></div>
                           <p className="mt-1 text-xs font-semibold">{allocation.carrier?.companyName ?? allocation.carrier?.contactName ?? "Transporter"}</p>
                           <p className="text-[10px] text-muted-foreground">{allocationTruck.bodyType.replaceAll("_", " ")} · {allocationTruck.payloadCapacityKg.toLocaleString("en-ZA")} kg · {allocation.driver?.contactName ?? (allocation.assignment?.status === "OFFERED" ? "Driver response pending" : "Needs a driver")}</p>
                           {allocation.trip && (

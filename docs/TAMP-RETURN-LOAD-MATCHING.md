@@ -295,3 +295,9 @@ completion still uses the conservative delivery/operational ETA plus turnaround;
 road routing covers the final delivery-to-next-pickup leg. Unenriched shortlist items
 and provider failures retain the labelled 50 km/h approximate fallback. No new schema
 migration is required.
+
+## Explaining empty recommendations
+
+The response now includes organisation-scoped `diagnostics` per owned truck: current delivery deadline, projected free time after turnaround, eligible count, and grouped exclusion reasons. Reasons cover disabled suggestions, existing future or other reservations, missing/multiple current trips, missing/overdue completion estimates, own-company loads, previous match decisions, filled slots, radius, timing, vehicle requirements, score and availability end. Rejected load details and other companies’ private records are not returned. The UI expands these explanations when no recommendation qualifies.
+
+Timing example reported on 8 December: outbound pickup 9 December at 8 AM, delivery due 10 December at 5 PM. Default turnaround makes projected readiness 10 December at 6 PM. A return pickup 10 December from 10 AM to 2 PM is correctly excluded, even for an Always available truck. A later pickup may qualify subject to travel and the other checks. The deadline is a conservative planning bound, not a prediction that a short local route actually takes until that time.
