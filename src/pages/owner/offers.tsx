@@ -3,8 +3,8 @@ import { ReturnLoadReservations } from "@/components/tamp/ReturnLoadReservations
 import { useContractLoads } from "@/components/tamp/contracts/contract-loads";
 import { ContractFilter } from "@/components/tamp/contracts/ContractFilter";
 import { LoadPlanningTabs } from "@/components/tamp/LoadPlanningTabs";
-import { useMemo, useState } from "react";
-import { CalendarClock, CheckSquare, Eye, MapPin, PackageOpen, Search, ShieldCheck, Star, Truck, XCircle } from "lucide-react";
+import { useId, useMemo, useState, type ReactNode } from "react";
+import { CalendarClock, ChevronDown, CheckSquare, Eye, MapPin, PackageOpen, Search, ShieldCheck, Star, Truck, XCircle } from "lucide-react";
 import { AppShell, PageHeader } from "@/components/tamp/AppShell";
 import { BatchEngagementDialog, type BatchEngagementCandidate } from "@/components/tamp/BatchEngagementDialog";
 import { MatchReviewDialog } from "@/components/tamp/MatchReviewDialog";
@@ -40,7 +40,7 @@ export default function OwnerOffers() {
   const loads = useContractLoads(allLoads);
   const reservations = useReturnReservations();
   const incomingOffers = reservations.data?.filter((item) => item.incoming && ["REQUESTED", "RESERVED", "NEEDS_REVIEW"].includes(item.status) && loads.some((load) => load.id === item.loadId)) ?? [];
-  const pendingIncoming = incomingOffers.filter((item) => item.status === "REQUESTED").length;
+  const pendingIncoming = incomingOffers.filter((item) => ["REQUESTED", "NEEDS_REVIEW"].includes(item.status)).length;
   const canManage = hasPermission(authParty, "matches.manage");
   const [query, setQuery] = useState("");
   const [review, setReview] = useState<Candidate | null>(null);
@@ -60,8 +60,10 @@ export default function OwnerOffers() {
   }, [matches, postedLoads, trucks, parties, reservations.data]);
 
   const visible = candidates.filter((item) => [item.load.reference, item.load.origin.label, item.load.destination.label, item.truck.registration, item.truck.make, item.truck.model, item.operator.companyName].filter(Boolean).join(" ").toLowerCase().includes(query.trim().toLowerCase()));
-  const fleetPlans = useMemo(() => buildFleetPlans(visible), [visible]);
-  const singleTruckCandidates = visible.filter((item) => (item.load.trucksRequired ?? 1) === 1);
+  const priorityRequests = visible.filter(isPriorityRequest);
+  const otherCandidates = visible.filter((item) => !isPriorityRequest(item));
+  const fleetPlans = buildFleetPlans(otherCandidates);
+  const singleTruckCandidates = otherCandidates.filter((item) => (item.load.trucksRequired ?? 1) === 1);
   const pendingCandidates = candidates.filter((item) => item.match?.status === "OFFERED" || item.match?.status === "SUGGESTED");
   const awaitingTransporterCount = candidates.filter((item) => item.match?.status === "ACCEPTED").length;
   const requestCount = pendingCandidates.filter((item) => item.kind === "REQUEST").length;
@@ -86,9 +88,19 @@ export default function OwnerOffers() {
           <div className="p-16 text-center"><Truck className="mx-auto size-9 text-muted-foreground" /><p className="mt-3 text-sm font-bold">No pending matches or offers</p><p className="mt-1 text-xs text-muted-foreground">New eligible trucks and transporter requests will appear here.</p></div>
         ) : (
           <div className="space-y-5 p-4">
-            <ReturnLoadReservations ownerMatches loadIds={loads.map((load) => load.id)} search={query} />
-            {fleetPlans.map((plan) => <FleetPlanCard key={plan.load.id} plan={plan} canManage={canManage} onReview={setReview} onReject={(candidate) => rejectMatch(candidate.load.id, candidate.truck.id)} onBatchReview={(candidates) => setBatchReview({ load: plan.load, candidates: candidates.map(toBatchCandidate) })} />)}
-            {singleTruckCandidates.length > 0 && <div className="grid gap-4 lg:grid-cols-2">{singleTruckCandidates.map((candidate) => <OfferCard key={`${candidate.load.id}:${candidate.truck.id}`} candidate={candidate} canManage={canManage} onReview={() => setReview(candidate)} />)}</div>}
+            {(priorityRequests.length > 0 || incomingOffers.some((item) => ["REQUESTED", "NEEDS_REVIEW"].includes(item.status))) && <CollapsibleMatches title="Transporter requests" description="Needs your review · direct requests appear before system suggestions." count={priorityRequests.length + incomingOffers.filter((item) => ["REQUESTED", "NEEDS_REVIEW"].includes(item.status)).length} priority>
+              <ReturnLoadReservations ownerMatches statuses={["REQUESTED", "NEEDS_REVIEW"]} loadIds={loads.map((load) => load.id)} search={query} />
+              {priorityRequests.length > 0 && <div className="grid gap-4 lg:grid-cols-2">{priorityRequests.map((candidate) => <OfferCard key={`${candidate.load.id}:${candidate.truck.id}`} candidate={candidate} canManage={canManage} onReview={() => setReview(candidate)} />)}</div>}
+            </CollapsibleMatches>}
+            {incomingOffers.some((item) => item.status === "RESERVED") && <CollapsibleMatches title="Approved transporter offers" description="Vehicles reserved for upcoming work." count={incomingOffers.filter((item) => item.status === "RESERVED").length}>
+              <ReturnLoadReservations ownerMatches statuses={["RESERVED"]} loadIds={loads.map((load) => load.id)} search={query} />
+            </CollapsibleMatches>}
+            {fleetPlans.length > 0 && <CollapsibleMatches title="Fleet matches and allocations" description="Expand a shipment to review its carriers and selected trucks." count={fleetPlans.length}>
+              {fleetPlans.map((plan) => <FleetPlanCard key={plan.load.id} plan={plan} canManage={canManage} onReview={setReview} onReject={(candidate) => rejectMatch(candidate.load.id, candidate.truck.id)} onBatchReview={(candidates) => setBatchReview({ load: plan.load, candidates: candidates.map(toBatchCandidate) })} />)}
+            </CollapsibleMatches>}
+            {singleTruckCandidates.length > 0 && <CollapsibleMatches title="System suggestions and selected trucks" description="Recommended capacity and existing selections." count={singleTruckCandidates.length}>
+              <div className="grid gap-4 lg:grid-cols-2">{singleTruckCandidates.map((candidate) => <OfferCard key={`${candidate.load.id}:${candidate.truck.id}`} candidate={candidate} canManage={canManage} onReview={() => setReview(candidate)} />)}</div>
+            </CollapsibleMatches>}
           </div>
         )}
       </section>
@@ -99,12 +111,28 @@ export default function OwnerOffers() {
   </AppShell>;
 }
 
+function isPriorityRequest(candidate: Candidate) {
+  return candidate.kind === "REQUEST" && !["ACCEPTED", "CONFIRMED"].includes(candidate.match?.status ?? "");
+}
+
+function CollapsibleMatches({ title, description, count, priority = false, children }: { title: string; description: string; count: number; priority?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(priority);
+  const id = useId();
+  return <section className={`overflow-hidden rounded-xl border ${priority ? "border-signal/50 bg-signal/5" : "border-border bg-background"}`}>
+    <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((value) => !value)} className="flex w-full items-center justify-between gap-4 p-4 text-left hover:bg-muted/30">
+      <span><span className="flex flex-wrap items-center gap-2 font-black">{title}<span className={`rounded-full px-2 py-0.5 text-xs ${priority ? "bg-signal text-signal-foreground" : "bg-muted text-muted-foreground"}`}>{count}</span>{priority && <span className="text-[10px] font-bold uppercase text-signal">Needs your review</span>}</span><span className="mt-1 block text-xs text-muted-foreground">{description}</span></span>
+      <span className="flex shrink-0 items-center gap-2 text-xs font-bold text-signal">{open ? "Hide details" : "Show details"}<ChevronDown className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} /></span>
+    </button>
+    <div id={id} hidden={!open} className="space-y-4 border-t border-border p-3 sm:p-4">{children}</div>
+  </section>;
+}
+
 function OfferCard({ candidate, canManage, onReview }: { candidate: Candidate; canManage: boolean; onReview: () => void }) {
   const { load, truck, operator, kind } = candidate;
   const accepted = candidate.match?.status === "ACCEPTED";
   const image = fleetVehicleAsset(truck);
   return <article className="overflow-hidden rounded-2xl border border-border bg-background shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
-    <div className="relative h-44 overflow-hidden bg-gradient-to-br from-white via-[#f7f7f4] to-[#ecebe5]"><img decoding="async" loading="lazy" src={image} onError={(event) => { event.currentTarget.src = "/fleet/tamp-heavy-truck.webp"; }} alt={`${truck.bodyType.toLowerCase()} ${truck.registration}`} className="h-full w-full object-contain p-3 pt-7 drop-shadow-[0_12px_12px_rgba(0,0,0,.16)]" /><span className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[9px] font-black uppercase tracking-wide ${kind === "REQUEST" ? "bg-signal text-signal-foreground" : "bg-background/90 text-foreground shadow"}`}>{kind === "REQUEST" ? "Transporter offer" : "Recommended match"}</span><span className="absolute right-3 top-3 rounded-xl bg-background/90 px-3 py-2 font-mono text-xl font-black text-signal shadow">{candidate.score.toFixed(1)}<small className="text-[9px] text-muted-foreground">/100</small></span></div>
+    <div className="relative h-44 overflow-hidden bg-gradient-to-br from-white via-[#f7f7f4] to-[#ecebe5]"><img decoding="async" loading="lazy" src={image} onError={(event) => { event.currentTarget.src = "/fleet/tamp-heavy-truck.webp"; }} alt={`${truck.bodyType.toLowerCase()} ${truck.registration}`} className="h-full w-full object-contain p-3 pt-7 drop-shadow-[0_12px_12px_rgba(0,0,0,.16)]" /><span className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[9px] font-black uppercase tracking-wide ${kind === "REQUEST" ? "bg-signal text-signal-foreground" : "bg-background/90 text-foreground shadow"}`}>{isPriorityRequest(candidate) ? "Needs your review · Transporter request" : kind === "REQUEST" ? "Transporter offer" : "Recommended match"}</span><span className="absolute right-3 top-3 rounded-xl bg-background/90 px-3 py-2 font-mono text-xl font-black text-signal shadow">{candidate.score.toFixed(1)}<small className="text-[9px] text-muted-foreground">/100</small></span></div>
     <div className="space-y-4 p-4">
       <div><div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{operator.companyName}</p><h3 className="mt-1 text-lg font-black">{truck.make || truck.model ? `${truck.year ?? ""} ${truck.make ?? ""} ${truck.model ?? ""}`.trim() : truck.bodyType.replaceAll("_", " ")}</h3><p className="font-mono text-xs text-muted-foreground">{maskRegistration(truck.registration)}</p><div className="mt-2 flex flex-wrap gap-2 text-[10px] font-semibold text-muted-foreground"><RatingLabel label="Company" value={operator.ratingAvg} count={operator.ratingCount} />{candidate.driver && <RatingLabel label={candidate.driver.contactName} value={candidate.driver.ratingAvg} count={candidate.driver.ratingCount} />}</div></div><span className="inline-flex items-center gap-1 rounded-lg bg-positive/10 px-2 py-1 text-[9px] font-bold uppercase text-positive"><ShieldCheck className="size-3" /> {truck.vehicleVerification === "VERIFIED" ? "Verified" : "Eligible"}</span></div></div>
       <div className="grid grid-cols-2 gap-2 text-xs"><Detail label="Body type" value={truck.bodyType.replaceAll("_", " ")} /><Detail label="Payload" value={`${(truck.payloadCapacityKg / 1000).toFixed(1)} t`} /><Detail label="Available" value={new Date(truck.availableFrom).toLocaleDateString("en-ZA")} icon={CalendarClock} /><Detail label="Current location" value={truck.currentLocation.label} icon={MapPin} /></div>
@@ -183,6 +211,8 @@ function buildFleetPlans(candidates: Candidate[]): FleetLoadPlan[] {
 }
 
 function FleetPlanCard({ plan, canManage, onReview, onReject, onBatchReview }: { plan: FleetLoadPlan; canManage: boolean; onReview: (candidate: Candidate) => void; onReject: (candidate: Candidate) => void; onBatchReview: (candidates: Candidate[]) => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const detailId = useId();
   const complete = plan.covered >= plan.required;
   const selected = plan.carriers.flatMap((carrier) => carrier.candidates).filter((candidate) => ["ACCEPTED", "CONFIRMED"].includes(candidate.match?.status ?? "")).length;
   const selectable = plan.carriers.flatMap((carrier) => carrier.candidates).filter((candidate) => !["ACCEPTED", "CONFIRMED"].includes(candidate.match?.status ?? ""));
@@ -196,6 +226,8 @@ function FleetPlanCard({ plan, canManage, onReview, onReject, onBatchReview }: {
       <div><div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-signal px-2.5 py-1 text-[9px] font-black uppercase text-signal-foreground">Fleet requirement</span><span className="font-mono text-[10px] text-muted-foreground">{plan.load.reference}</span></div><h3 className="mt-2 text-sm font-black uppercase">{plan.load.origin.label} → {plan.load.destination.label}</h3><p className="mt-1 text-[11px] text-muted-foreground">{plan.load.requiredBodyTypes.join(" / ").replaceAll("_", " ")} · {(plan.load.weightKg / 1000).toFixed(1)} t · pickup {new Date(plan.load.pickupWindow.from).toLocaleString("en-ZA", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</p></div>
       <div className={`min-w-40 rounded-xl border p-3 text-right ${selected >= plan.required ? "border-positive/30 bg-positive/10" : "border-signal/40 bg-signal/10"}`}><div className="font-mono text-2xl font-black">{selected} / {plan.required}</div><div className="text-[9px] font-bold uppercase text-muted-foreground">Trucks selected</div><div className="mt-1 text-[9px] text-muted-foreground">{complete ? `${plan.covered} recommended and available` : `${plan.covered} currently available`}</div></div>
     </div>
+    <button type="button" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} aria-controls={detailId} className="flex min-h-10 w-full items-center justify-between px-4 py-2 text-xs font-bold text-signal"><span>{expanded ? "Hide details" : "Show details"}</span><ChevronDown className={`size-4 ${expanded ? "rotate-180" : ""}`} /></button>
+    <div id={detailId} hidden={!expanded}>
     {canManage && slotsRemaining > 1 && <div className="flex flex-col gap-3 border-b border-border bg-signal/5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-black">Batch engagement</p><p className="mt-0.5 text-[10px] text-muted-foreground">Unchecked trucks stay available as recommendations. Use Reject to remove a truck and request the next eligible recommendation.</p></div><button type="button" onClick={() => onBatchReview(checkedCandidates)} disabled={checkedCandidates.length === 0} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-signal px-4 text-xs font-black uppercase text-signal-foreground hover:brightness-105 disabled:opacity-40"><CheckSquare className="size-4" /> Review {checkedCandidates.length} selected</button></div>}
     <div className="divide-y divide-border">
       {plan.carriers.map((carrier) => {
@@ -211,6 +243,7 @@ function FleetPlanCard({ plan, canManage, onReview, onReject, onBatchReview }: {
           {recommended.length > 0 && <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{recommended.map((candidate) => <FleetCandidateTile key={candidate.truck.id} candidate={candidate} checked={checked.includes(candidate.truck.id)} canManage={canManage} batchMode={slotsRemaining > 1} onToggle={() => toggle(candidate.truck.id)} onReview={() => onReview(candidate)} onReject={() => onReject(candidate)} />)}</div>}
         </div>;
       })}
+    </div>
     </div>
   </article>;
 }

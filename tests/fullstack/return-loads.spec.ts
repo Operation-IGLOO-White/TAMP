@@ -59,11 +59,19 @@ async function propose(page: Page) {
 async function approve(page: Page) {
   const panel = await reservations(page, "owner");
   await expect(page.getByRole("tab", { name: "Return loads", exact: true })).toHaveCount(0);
+  const priority = page.getByRole("button", { name: /Transporter requests.*Needs your review/ });
+  await expect(priority).toHaveAttribute("aria-expanded", "true");
+  await priority.click();
+  await expect(panel).toBeHidden();
+  await priority.click();
   await expect(panel.getByRole("img")).toBeVisible();
   await panel.getByRole("button", { name: "Review route & terms" }).click();
   await panel.getByRole("checkbox").check();
   await capture(page, "04-freight-owner-review", "Freight Owner reviews the incoming reservation terms and consents.");
   await panel.getByRole("button", { name: "Approve offer" }).click();
+  const approved = page.getByRole("button", { name: /Approved transporter offers/ });
+  await expect(approved).toHaveAttribute("aria-expanded", "false");
+  await approved.click();
   await expect(panel.getByText("Offer approved", { exact: true })).toBeVisible();
   await capture(page, "05-reserved", "Both parties approved. A future slot is reserved while the current delivery continues.");
 }

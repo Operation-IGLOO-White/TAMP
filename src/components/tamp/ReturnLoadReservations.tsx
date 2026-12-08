@@ -98,10 +98,12 @@ export function ReturnLoadReservations({
   ownerMatches = false,
   loadIds,
   search = "",
+  statuses,
 }: {
   ownerMatches?: boolean;
   loadIds?: string[];
   search?: string;
+  statuses?: ReturnReservation["status"][];
 }) {
   const { authParty, trucks, parties } = useTamp();
   const [history, setHistory] = useState(false);
@@ -114,6 +116,7 @@ export function ReturnLoadReservations({
   if (!authParty?.permissions?.includes("matches.read")) return null;
   const active = query.data?.filter((r) => !["CANCELLED", "ACTIVATED"].includes(r.status)) ?? [];
   const visible = (history ? (query.data ?? []) : active).filter((item) => {
+    if (statuses && !statuses.includes(item.status)) return false;
     if (ownerMatches && (!item.incoming || (loadIds && !loadIds.includes(item.loadId))))
       return false;
     const truck = trucks.find((entry) => entry.id === item.truckId);
