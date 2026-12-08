@@ -1,3 +1,5 @@
+import { useContractLoads } from "@/components/tamp/contracts/contract-loads";
+import { ContractFilter } from "@/components/tamp/contracts/ContractFilter";
 import { SharedFinance } from "@/components/tamp/SharedFinance";
 import { CharterRecords } from "@/components/tamp/CharterRecords";
 import { AlertTriangle, Banknote, CheckCircle2, Clock3, FileCheck2, ReceiptText, Truck, WalletCards } from "lucide-react";
@@ -18,7 +20,9 @@ const tone: Record<InvoiceStatus, string> = {
 };
 
 export function FinanceView({ mode }: { mode: "owner" | "carrier" | "admin" }) {
-  const { invoices, transactions, loads, parties, matches, trips, trucks, proofs, disputes, updateInvoice } = useTamp();
+  const { invoices: allInvoices, transactions, loads: allLoads, parties, matches, trips, trucks, proofs, disputes, updateInvoice } = useTamp();
+  const loads = useContractLoads(allLoads);
+  const invoices = useMemo(() => loads === allLoads ? allInvoices : allInvoices.filter(invoice => loads.some(load => load.id === invoice.loadId)), [loads, allLoads, allInvoices]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reference, setReference] = useState("");
   const [busy, setBusy] = useState(false);
@@ -68,8 +72,9 @@ export function FinanceView({ mode }: { mode: "owner" | "carrier" | "admin" }) {
     <AppShell>
       <PageHeader title={title} />
       <div className="space-y-6 bg-background p-4 sm:p-6">
-        <SharedFinance mode={mode} />
-        {mode !== "admin" && <CharterRecords invoices />}
+        <ContractFilter loads={allLoads} />
+        {loads === allLoads && <SharedFinance mode={mode} />}
+        {mode !== "admin" && loads === allLoads && <CharterRecords invoices />}
         <h2 className="text-base font-black">Dedicated freight billing</h2>
         <div className="grid gap-3 sm:grid-cols-3">
           <Metric

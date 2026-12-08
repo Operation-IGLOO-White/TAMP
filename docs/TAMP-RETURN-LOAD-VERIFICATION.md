@@ -87,3 +87,12 @@ Verified: both real-backend Chromium scenarios passed (41.3 seconds). The main j
 also completes the return pickup and delivery through the driver UI and checks the
 Freight Owner's 100% delivery view and billing. The production build passed. These tests
 do not certify native mobile, external provider delivery or every other platform workflow.
+
+### Early and continuously refreshed planning — 8 December 2026
+
+- Backend algorithm regressions: `python -m unittest tests.return_loads_unit -v` — 19 passed.
+- Covered scheduled trips days before departure, live truck far from final destination, every non-terminal stage, new posted candidates on subsequent reads, terminal exclusions and existing timing/compliance/reservation safeguards.
+- Frontend TypeScript and targeted ESLint checks passed; production build passed.
+- Browser regression added: scheduled truck in Cape Town, next pickup near final delivery in Pretoria; initially no suitable next load, then fixture publishes one; UI polling discovers it without Explore, reload or manual refresh, shows early-planning label/count, and both parties reserve it before departure.
+- Live road navigation, traffic-aware ETA and push notifications while the app is closed are outside this change. Refresh is every 30 seconds while Engagements is active, plus focus/reconnect.
+- Isolated full-stack Playwright return-load suite — **3 passed (1.6 minutes)**: automatic early discovery/reservation, complete return-trip lifecycle, and delay/isolation/cancellation.

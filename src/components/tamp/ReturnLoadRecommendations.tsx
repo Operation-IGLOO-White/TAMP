@@ -1,14 +1,14 @@
 import { RequestReturnLoad, ReturnLoadReservations } from "./ReturnLoadReservations";
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useTamp } from "@/context/TampContext";
 import { AddressInput } from "./AddressInput";
 import { formatMoney } from "@/lib/tamp-data";
 import {
-  getReturnLoads,
   saveReturnLoadPreferences,
   type ReturnLoadPreferences,
+  type ReturnLoadsResponse,
 } from "@/fns/return-loads";
 
 const date = (value: string) =>
@@ -18,21 +18,14 @@ const date = (value: string) =>
     timeZone: "Africa/Johannesburg",
   }).format(new Date(value));
 
-export function ReturnLoadRecommendations() {
+export function ReturnLoadRecommendations({
+  query,
+}: {
+  query: UseQueryResult<ReturnLoadsResponse, Error>;
+}) {
   const { authParty } = useTamp();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const key = ["return-loads", authParty?.id, authParty?.activeOrganisationId];
-  const query = useQuery({
-    queryKey: key,
-    queryFn: getReturnLoads,
-    enabled:
-      open &&
-      Boolean(
-        authParty?.permissions?.includes("matches.read") &&
-        authParty?.permissions?.includes("trucks.read"),
-      ),
-    staleTime: 60_000,
-  });
   const client = useQueryClient();
   if (
     !authParty?.permissions?.includes("matches.read") ||
@@ -52,7 +45,7 @@ export function ReturnLoadRecommendations() {
           <span>
             <span className="block font-bold">Return-load planning</span>
             <span className="text-xs text-muted-foreground">
-              Find the next load near your current delivery destination.
+              Plan the next load from trip confirmation — no need to wait until you are nearby.
             </span>
           </span>
           <span className="shrink-0 text-sm font-semibold text-signal">
@@ -64,9 +57,10 @@ export function ReturnLoadRecommendations() {
           <div className="space-y-4 border-t p-4 sm:p-5">
             <p className="rounded-xl bg-signal/10 p-3 text-sm">
               Planning estimates only. Request a future reservation for freight-owner approval.
-              Current work stays reserved and unchanged. All times are SAST.
+              Current work stays reserved and unchanged. Recommendations refresh every 30 seconds
+              while this page is active, including before departure. All times are SAST.
             </p>
-            {query.isPending && (
+            {query.isFetching && (
               <div
                 role="progressbar"
                 aria-label="Finding return loads"
@@ -98,6 +92,13 @@ export function ReturnLoadRecommendations() {
                           <span className="text-xs text-muted-foreground">/100</span>
                         </span>
                       </div>
+                      {item.planningPhase && (
+                        <p className="mt-2 text-xs font-semibold text-muted-foreground">
+                          {item.planningPhase === "BEFORE_DEPARTURE"
+                            ? "Plan ahead · outbound trip not started"
+                            : "Next job · outbound journey in progress"}
+                        </p>
+                      )}
                       <p className="my-3 text-sm font-semibold">
                         {item.origin.label} <span className="text-signal">→</span>{" "}
                         {item.destination.label}
@@ -156,16 +157,17 @@ export function ReturnLoadRecommendations() {
                         </ul>
                       </details>
                       {authParty.permissions?.includes("matches.manage") && (
-                        <RequestReturnLoad item={item} />
+                        <RequestReturnLoad key={item.reviewHash} item={item} />
                       )}
                     </article>
                   ))}
                 </div>
                 {query.data.items.length === 0 && (
                   <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
-                    No suitable return loads yet. Recommendations require one active freight trip, a
-                    future delivery estimate and an eligible next load within the pickup window.
-                    Other reservations can prevent recommendations.
+                    No suitable next loads yet. TAMP searches near the final destination from trip
+                    confirmation through delivery. A future completion estimate and a suitable
+                    pickup window are required. Existing reservations can prevent new
+                    recommendations.
                   </p>
                 )}
                 {query.data.total > query.data.items.length && (
@@ -182,7 +184,7 @@ export function ReturnLoadRecommendations() {
                     <div className="mt-3 grid gap-3 lg:grid-cols-2">
                       {query.data.trucks.map((truck) => (
                         <Preferences
-                          key={`${truck.id}:${query.dataUpdatedAt}`}
+                          key={truck.id}
                           truck={truck}
                           onSaved={() => client.invalidateQueries({ queryKey: key })}
                         />
@@ -190,6 +192,10 @@ export function ReturnLoadRecommendations() {
                     </div>
                   </details>
                 )}
+                <p className="text-xs text-muted-foreground" aria-live="polite">
+                  Last checked {date(query.data.generatedAt)} · New suitable loads appear
+                  automatically.
+                </p>
                 <button
                   type="button"
                   disabled={query.isFetching}

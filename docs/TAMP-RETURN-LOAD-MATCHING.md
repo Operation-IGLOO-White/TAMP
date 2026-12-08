@@ -8,6 +8,18 @@ Recommend the next suitable load near a truck's expected delivery destination, r
 
 Transporters can now request a conditional future reservation from a recommendation. Freight owners approve it in Matches & Offers. Both approvals refer to the same saved terms. The current truck and trip stay unchanged until the current trip finishes. Only then can a separate trip and dispatch record be created after final checks.
 
+## Planning from confirmation onward (8 December 2026)
+
+Recommendations are available as soon as an outbound freight trip is confirmed (`SCHEDULED`), even days before departure. No minimum trip progress or proximity to the destination is required. Search uses the final delivery location, not the truck’s live position. The same engine continues through heading to pickup, pickup, loading, transit and drop-off.
+
+Engagements queries recommendations automatically, including while the Return loads tab is not selected or its details are collapsed. The tab shows a recommendation count. While the browser page is active it refreshes every 30 seconds, and refreshes on reconnect or focus. Each read evaluates current posted loads and current completion estimates; it is polling, not a background push notification service when the app is closed. Preferences being edited are not reset by polling. Changed review terms reset consent and must be reviewed again.
+
+The recommendation includes `parentTripStatus` and `planningPhase` (`BEFORE_DEPARTURE` or `DURING_JOURNEY`) for clear early-planning labels. Missing/overdue completion estimates, conflicting commitments, disabled preferences and terminal/cancelled parent trips remain excluded. An existing live future reservation continues to suppress conflicting suggestions. Approval remains conditional and never starts the next job early.
+
+Example: on Monday, a Johannesburg–Durban trip is confirmed for Wednesday delivery at 10 AM. With 60 minutes turnaround and 30 minutes empty travel, projected next-pickup arrival is Wednesday 11:30 AM. A compatible load near Durban with pickup from 1–4 PM Wednesday can be recommended on Monday. Newly posted suitable loads appear on a subsequent refresh.
+
+Regression coverage: all six non-terminal stages, pre-departure truck far from destination, days-ahead planning, newly posted loads on a later read, terminal-trip exclusion, ETA changes, compliance, radius, capacity and conflicting reservations.
+
 ## Settings
 
 Each truck has independent settings, stored in `platform_settings` under `return-load:<truck ID>`:

@@ -24,7 +24,8 @@
     "test:return-loads:browser": "PLAYWRIGHT_DEMO=1 TAMP_E2E_SUITE=return-loads bash scripts/run-fullstack-e2e.sh return-loads.spec.ts --headed",
     "test:shared-loads": "TAMP_E2E_SUITE=shared-loads bash scripts/run-fullstack-e2e.sh shared-loads.spec.ts",
     "test:shared-loads:browser": "PLAYWRIGHT_DEMO=1 TAMP_E2E_SUITE=shared-loads bash scripts/run-fullstack-e2e.sh shared-loads.spec.ts --headed",
-    "test:contracts": "TAMP_E2E_SUITE=contracts bash scripts/run-fullstack-e2e.sh contracts.spec.ts"
+    "test:contracts": "TAMP_E2E_SUITE=contracts bash scripts/run-fullstack-e2e.sh contracts.spec.ts",
+    "test:return-loads:capture": "PLAYWRIGHT_DEMO=1 TAMP_CAPTURE_DIR=docs/return-load-screenshots npm run test:return-loads"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

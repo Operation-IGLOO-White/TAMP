@@ -70,15 +70,32 @@ for (const mobile of [false, true]) {
       const hidden = await other.page.request.get(`/api/v1/freight-contracts/${id}`);
       expect(hidden.status()).toBe(404);
       await other.context.close();
-      await page.getByLabel("Cargo weight per truck (kg) *").fill("25000");
-      await page.getByRole("button", { name: "Find matching trucks", exact: true }).click();
-      await expect(page.getByText("0 / 20 trucks recommended · 20 still needed")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Find matching trucks", exact: true })).toHaveCount(0);
       await page.getByRole("button", { name: "Edit draft", exact: true }).click();
       await page.getByLabel("Contract name *", { exact: true }).fill(title + " updated");
       for (let i = 0; i < 3; i++)
         await page.getByRole("button", { name: "Continue", exact: true }).click();
       await page.getByRole("button", { name: "Save contract draft", exact: true }).click();
       await expect(page.getByText("Revision 2 · Private to", { exact: false })).toBeVisible();
+      const draft = await page.request.get(`/api/v1/freight-contracts/${id}`);
+      const data = await draft.json();
+      const {
+        id: _id,
+        organisationId: _org,
+        companyName: _company,
+        status: _status,
+        revision: _revision,
+        createdAt: _created,
+        updatedAt: _updated,
+        history: _history,
+        ...draftTerms
+      } = data;
+      const another = await page.request.post("/api/v1/freight-contracts", {
+        headers: { "X-TAMP-Request": "1" },
+        data: { ...draftTerms, title: title + " publication", requestId: crypto.randomUUID() },
+      });
+      expect(another.ok()).toBe(true);
+      const publishedId = (await another.json()).id;
       await page.getByRole("button", { name: "Archive contract draft", exact: true }).click();
       await page.getByLabel("Reason *", { exact: true }).fill("Programme postponed for review");
       await page.getByRole("button", { name: "Confirm archive", exact: true }).click();
@@ -89,6 +106,19 @@ for (const mobile of [false, true]) {
       await page.getByLabel("Contract status").selectOption("ARCHIVED");
       await expect(
         page.getByRole("heading", { name: title + " updated", exact: true }),
+      ).toBeVisible();
+      await page.goto(`/owner/contracts?id=${publishedId}`);
+      await page.getByLabel("Publication cargo weight per truck").fill("25000");
+      await page.getByRole("checkbox", { name: /I authorise automatic posting/ }).check();
+      await page.getByRole("button", { name: "Publish & find matches", exact: true }).click();
+      await expect(page.getByText("PUBLISHED", { exact: true })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Open Matches & Offers" })).toBeVisible();
+      await page.getByLabel("Reason for pausing *").fill("Programme paused for review");
+      await page.getByRole("button", { name: "Pause future posting" }).click();
+      await expect(page.getByText("PAUSED", { exact: true })).toBeVisible();
+      await page.reload();
+      await expect(
+        page.getByRole("button", { name: "Resume posting & find matches" }),
       ).toBeVisible();
     } finally {
       await context.close();

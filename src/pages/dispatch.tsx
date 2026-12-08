@@ -1,3 +1,5 @@
+import { useContractLoads } from "@/components/tamp/contracts/contract-loads";
+import { ContractFilter } from "@/components/tamp/contracts/ContractFilter";
 import { SharedDispatchCard, sharedQueue } from "@/components/tamp/SharedJourneyViews";
 import { useSharedJourneys } from "@/fns/shared-journeys";
 import { useSearchParams } from "react-router-dom";
@@ -34,9 +36,10 @@ export default function DispatchPage() {
   const [params, setParams] = useSearchParams();
   const focusedTrip = params.get("tripId");
   const sharedQuery=useSharedJourneys();
-  const sharedJobs=(sharedQuery.data??[]).filter(job=>job.isTransporter&&!["COMPLETED","CANCELLED"].includes(job.status));
+  const sharedJobs=(sharedQuery.data??[]).filter(job=>!params.get("contract")&&job.isTransporter&&!["COMPLETED","CANCELLED"].includes(job.status));
   const tamp = useTamp();
-  const { me, authParty, trips, matches, loads, trucks, parties, dispatches, updateDispatch } = tamp;
+  const { me, authParty, trips, matches, loads: allLoads, trucks, parties, dispatches, updateDispatch } = tamp;
+  const loads = useContractLoads(allLoads);
   const carrierMode = authParty?.permissions?.includes("dispatch.manage") ?? false;
   const organisationId = authParty?.activeOrganisationId ?? null;
   const passengerBookings = useQuery({
@@ -156,7 +159,7 @@ export default function DispatchPage() {
 
   if (!carrierMode) return <DriverOffers jobs={jobs} meId={me.id} notes={notes} setNotes={setNotes} busy={busy} act={act} />;
 
-  const passengerRows = (passengerBookings.data ?? []).filter((booking) => booking.incoming && booking.status === "CONFIRMED")
+  const passengerRows = (passengerBookings.data ?? []).filter((booking) => !params.get("contract") && booking.incoming && booking.status === "CONFIRMED")
     .flatMap((booking) => (booking.quote?.vehicles ?? []).filter((vehicle) => {
       const progress = booking.vehicleProgress?.find((item) => item.vehicleId === vehicle.id);
       return !progress || !charterVehicleComplete(progress);
@@ -181,6 +184,7 @@ export default function DispatchPage() {
         <RefreshCw className={`size-4 ${isFetching ? "animate-spin" : ""}`} /> Refresh
       </button>} />
     <main className="space-y-5 bg-background p-4 sm:p-6">
+      <ContractFilter loads={allLoads} />
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Metric label="Operational jobs" hint="Confirmed jobs in this workspace" value={jobs.length + passengerRows.length + sharedJobs.length} icon={Route} />
         <Metric label="Needs driver" hint="Assign a driver before pickup" value={counts("NEEDS_DRIVER") + sharedJobs.filter(job=>sharedQueue(job)==="NEEDS_DRIVER").length} icon={UserPlus} alert />

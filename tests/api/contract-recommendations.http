@@ -7,3 +7,21 @@ Content-Type: application/json
 X-TAMP-Request: 1
 
 {"weightKg":25000,"pickupWindowHours":6}
+
+### Publish with reviewed quantities and timing
+# Expected: status=PUBLISHED; retry same body does not duplicate loads.
+POST {{baseUrl}}/api/v1/freight-contracts/{{contractId}}/publish
+Content-Type: application/json
+X-TAMP-Request: 1
+
+{"revision":1,"weightKg":25000,"pickupWindowHours":6,"deliveryHours":24}
+
+### Read live generated load and weekly counts
+GET {{baseUrl}}/api/v1/freight-contracts/{{contractId}}/operations
+
+### Pause new posting; existing jobs remain operational
+POST {{baseUrl}}/api/v1/freight-contracts/{{contractId}}/pause
+Content-Type: application/json
+X-TAMP-Request: 1
+
+{"revision":2,"reason":"Site shutdown"}

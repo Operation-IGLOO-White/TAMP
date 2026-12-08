@@ -18,6 +18,8 @@ export interface ReturnLoadRecommendation {
   id: string;
   reviewHash: string;
   tripId: string;
+  parentTripStatus?: string;
+  planningPhase?: "BEFORE_DEPARTURE" | "DURING_JOURNEY";
   truckId: string;
   registration: string;
   loadId: string;

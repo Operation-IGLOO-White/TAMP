@@ -28,6 +28,11 @@ if len(sys.argv) > 1 and sys.argv[1] == "delay":
         put(db, "trips", {**parent.data, "operationalStatus": "DELAYED"})
         reconcile(db)
     db_call(delay)
+elif len(sys.argv) > 1 and sys.argv[1] in {"publish-return", "unpublish-return"}:
+    def publish(db):
+        load = needed(db, "loads", "LD-return").data
+        put(db, "loads", {**load, "status": "POSTED" if sys.argv[1] == "publish-return" else "CANCELLED"})
+    db_call(publish)
 else:
     async_run(reset())
     users = accounts.__wrapped__()
@@ -50,6 +55,11 @@ else:
         load = needed(db,"loads","LD-parent").data
         put(db,"trips",{**parent,"status":"AT_DROPOFF","currentStopIndex":1,"assignedDriverId":users["driver"]["id"],"geofences":{"DESTINATION":{"inside":True}},"events":[{"status":"AT_DROPOFF","at":iso(),"byUserId":users["driver"]["id"]}]})
         put(db,"dispatches",{"id":"DS-return-parent","tripId":"TP-parent","loadId":"LD-parent","truckId":"TR-test","carrierId":users["carrier"]["id"],"driverId":users["driver"]["id"],"status":"ACCEPTED","offeredAt":iso(),"respondedAt":iso(),"timeline":[]}, users["carrier"]["id"])
+        if len(sys.argv) > 1 and sys.argv[1] == "scheduled":
+            parent = needed(db, "trips", "TP-parent").data
+            put(db, "trips", {**parent, "status": "SCHEDULED", "progressPct": 0, "events": [{"status": "SCHEDULED", "at": iso(), "byUserId": users["carrier"]["id"]}]})
+            truck = needed(db, "trucks", "TR-test").data
+            put(db, "trucks", {**truck, "status": "RESERVED", "currentLocation": {"lat": -33.9249, "lng": 18.4241, "label": "Cape Town", "province": "WC"}})
         p=load["destination"]
         next_load = needed(db, "loads", "LD-return").data
         put(db, "loads", {**next_load, "destination": {**p, "lat": p["lat"] + 0.01, "label": "Pretoria return delivery test gate"}})

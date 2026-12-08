@@ -79,6 +79,8 @@ export interface Place {
 }
 
 export interface Load {
+  contractId?: string;
+  contractTitle?: string;
   transportMode?: "DEDICATED" | "SHARED";
   sharingRestrictions?: string;
   assetMoveId?: string;

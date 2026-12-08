@@ -1,3 +1,5 @@
+import { useContractLoads } from "@/components/tamp/contracts/contract-loads";
+import { ContractFilter } from "@/components/tamp/contracts/ContractFilter";
 import { LoadPlanningTabs } from "@/components/tamp/LoadPlanningTabs";
 import { useMemo, useState } from "react";
 import { CalendarClock, CheckSquare, Eye, MapPin, PackageOpen, Search, ShieldCheck, Star, Truck, XCircle } from "lucide-react";
@@ -32,7 +34,8 @@ type FleetCarrierPlan = {
 };
 type FleetLoadPlan = { load: Load; carriers: FleetCarrierPlan[]; covered: number; required: number };
 export default function OwnerOffers() {
-  const { loads, trucks, parties, matches, authParty, acceptMatch, acceptRequest, rejectMatch } = useTamp();
+  const { loads: allLoads, trucks, parties, matches, authParty, acceptMatch, acceptRequest, rejectMatch } = useTamp();
+  const loads = useContractLoads(allLoads);
   const canManage = hasPermission(authParty, "matches.manage");
   const [query, setQuery] = useState("");
   const [review, setReview] = useState<Candidate | null>(null);
@@ -62,6 +65,7 @@ export default function OwnerOffers() {
   return <AppShell>
     <PageHeader title="Matches & Offers" />
     <div className="space-y-5 p-4 sm:p-6">
+      <ContractFilter loads={allLoads} />
       <LoadPlanningTabs />
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Summary label="Pending opportunities" value={pendingCandidates.length} icon={Truck} />

@@ -1,3 +1,5 @@
+import { useContractLoads } from "@/components/tamp/contracts/contract-loads";
+import { ContractFilter } from "@/components/tamp/contracts/ContractFilter";
 import { LoadPlanningTabs } from "@/components/tamp/LoadPlanningTabs";
 import { useCharterEngagements } from "@/lib/use-charter-engagements";
 import { useSearchParams } from "react-router-dom";
@@ -38,11 +40,11 @@ type ConfirmationGroup = { load: Load; opportunities: Opportunity[] };
 
 function EngagementsPage() {
   const [params, setParams] = useSearchParams();
-  const service = params.get("service") ?? "all";
+  const service = params.get("contract") ? "freight" : params.get("service") ?? "all";
   const passengerCount = useCharterEngagements().data ?? 0;
   const {
     authParty,
-    loads,
+    loads: allLoads,
     matches,
     trips,
     disputes,
@@ -53,6 +55,7 @@ function EngagementsPage() {
     requestJob,
     withdrawRequest,
   } = useTamp();
+  const loads = useContractLoads(allLoads);
   const canManageMatches = authParty?.permissions?.includes("matches.manage") ?? false;
   const [review, setReview] = useState<{ opportunity: Opportunity; kind: "confirm" | "request" } | null>(null);
   const [confirmedLoad, setConfirmedLoad] = useState<string | null>(null);
@@ -139,6 +142,7 @@ function EngagementsPage() {
   return (
     <AppShell>
       <PageHeader title="Engagements" />
+      <div className="px-4 pt-4 sm:px-6"><ContractFilter loads={allLoads} /></div>
 
       <div className="space-y-5 p-4 sm:p-6">
         <nav aria-label="Engagement service" className="flex gap-1 rounded-xl border border-border bg-card p-2">

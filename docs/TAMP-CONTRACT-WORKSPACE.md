@@ -1,11 +1,11 @@
-# Contract workspace — foundation
+# Contract workspace
 
 ## Scope
-Freight Owner teams create, edit, search and archive ongoing freight agreements.
-These records describe requirements; they are not signed contracts, vehicle holds,
-match acceptance or automatic recurring loads. Existing freight operations remain
-unchanged. Transporter allocations, term acceptance, generated loads and fulfilment
-reporting follow in the next stage.
+Freight Owner teams create and review private drafts, then publish ongoing freight
+requirements into the existing marketplace. A rolling seven-day schedule generates
+ordinary loads, which use existing matching, bilateral acceptance and Dispatch.
+Publication does not reserve trucks for the full contract or accept work for a
+transporter. Pause stops future posting while keeping existing jobs operational.
 
 ## API contract
 All endpoints require an authenticated session and an active organisation. Reads
@@ -15,7 +15,7 @@ these private customer drafts. Platform administrators may read across organisat
 with `platform.admin`, but cannot edit another organisation's agreement.
 
 - `GET /api/v1/freight-contracts?q=&status=&offset=0&limit=25`: company-scoped,
-  newest first, paginated `{items,total,offset,limit}`. Status is DRAFT or ARCHIVED.
+  newest first, paginated `{items,total,offset,limit}`. Status is DRAFT, PUBLISHED, PAUSED or ARCHIVED.
 - `GET /api/v1/freight-contracts/{id}`: full agreement and revision history.
 - `POST /api/v1/freight-contracts`: create draft; body includes `requestId` UUID,
   title, origin/destination Place, cargoType, bodyTypes, requiredVehicles, driversPerTruck (whole number 1–100, defaults to 1),
@@ -58,8 +58,9 @@ the existing configured geocoder.
 
 Drafts are private to the active company. Unverified users retain read access;
 missing load-management permission disables changes. The server independently
-checks membership and permissions on every request. No changes are made to truck
-availability, matching, dispatch or billing by this foundation.
+checks membership and permissions on every request. Draft creation does not change truck availability. Publication creates ordinary
+loads and invokes the existing matching engine; operational acceptance remains
+explicit.
 
 ## Verification — 7 December 2026
 
@@ -100,9 +101,8 @@ result shows required/recommended trucks, shortfall, the number of service dates
 checked, staffing requirement, transporter names, vehicle capacities and scores.
 Expand **Availability exclusions** to see why vehicles did not qualify.
 
-The preview does not yet create transporter commitments, reserve capacity,
-generate operational loads, or report weekly fulfilment. Those lifecycle actions
-remain separate from this read-only integration. Saved request example:
+The preview does not create commitments or reserve capacity. Use the publication
+workflow below to generate operational loads and report weekly fulfilment. Saved request example:
 `tests/api/contract-recommendations.http`.
 
 Matching verification: six backend contract tests pass, including a truck that
@@ -111,3 +111,51 @@ weight rejection and cross-company access denial. Matching inventory in this
 backend scenario is a controlled fixture; it is not production fleet evidence.
 Desktop and mobile Playwright contract flows also pass (two scenarios), including
 submitting the matching form and displaying the no-capacity shortfall correctly.
+
+## Published contract operations
+
+Publication uses ordinary marketplace loads, not a second matching/dispatch engine.
+`POST /{id}/publish`: revision, weightKg (per truck, 1–200000),
+pickupWindowHours (1–24, default 6), deliveryHours (1–720, default 24;
+not shorter than the pickup window). Status becomes PUBLISHED. A retry of the
+same publication is safe. Date range is limited to ten years, fleet size to 200,
+and at most one departure per truck per service day. Weekly loads are distributed
+across sorted selected weekdays (remainder goes to earlier weekdays). Partial
+weeks retain the same weekday quantities, rather than compressing missed work.
+
+Publication and the existing recurring worker generate a rolling seven-day window,
+never expired pickup slots, exactly once per contract/date. Weight is per truck;
+per-tonne prices are converted to the per-truck trip charge before matching.
+`POST /{id}/pause`: revision and reason; PUBLISHED becomes PAUSED. Existing loads,
+acceptances and trips remain operational. Publishing a paused contract resumes it.
+Only DRAFT may edit/archive. Publication is consent to post work, not automatic
+transporter acceptance or a reservation of the fleet for the entire contract.
+
+`GET /{id}/operations`: generated jobs with live statuses and weekly delivered /
+posted truck-departure counts. Completion comes from each allocation's trip;
+contract fleet size and weekly targets are separate measures. Existing match,
+transporter confirmation and driver assignment actions remain on load/Dispatch
+screens. Multiple-driver staffing is recorded, but the operational trip still has
+one primary driver under the current Dispatch workflow.
+
+Published cargo weight and timing remain locked when resuming. Create another
+contract to change commercial or scheduling requirements. No additional schema
+migration is needed beyond the contract foundation migration.
+
+Publication verification: nine contract tests and three existing matching checks
+passed, including approved inventory generating normal SUGGESTED matches. Desktop
+and mobile browser scenarios passed publication, pause and persisted resume controls.
+The broader legacy `test_workflow.py` suite has seven setup failures attempting to
+match a pending vehicle; the lifecycle failure was reproduced with baseline
+matching code. This is separate from the contract publication checks and the
+compliance requirement has not been relaxed.
+
+
+## One operational workflow
+
+Contracts contains agreement terms, publication/pause controls and a small fulfilment summary.
+The separate contract matching preview and generated-load table have been removed.
+Use the contract-filtered links to Shipments, Matches & Offers and Billing.
+Engagements and Dispatch also provide the same contract filter; normal jobs remain under All work.
+Changing shipment tabs preserves the contract filter. References are server-controlled on newly generated loads; older generated loads retain their existing contract reference for filtering.
+Contract filters are display controls and never replace backend organisation or permission checks.

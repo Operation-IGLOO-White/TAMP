@@ -1,3 +1,5 @@
+import { useContractLoads } from "@/components/tamp/contracts/contract-loads";
+import { ContractFilter, ContractLabel } from "@/components/tamp/contracts/ContractFilter";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
@@ -40,7 +42,8 @@ function formatDate(value: string) {
 }
 
 export default function OwnerShipments() {
-  const { loads, matches, trips, disputes, trucks, parties, incidents } = useTamp();
+  const { loads: allLoads, matches, trips, disputes, trucks, parties, incidents } = useTamp();
+  const loads = useContractLoads(allLoads);
   const [params, setParams] = useSearchParams();
   const requestedView = params.get("view") as View | null;
   const view: View = requestedView && requestedView in viewLabels ? requestedView : "all";
@@ -155,6 +158,7 @@ export default function OwnerShipments() {
       />
 
       <div className="space-y-5 p-3 sm:p-6">
+        <ContractFilter loads={allLoads} />
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           <StatCard label="All shipments" value={String(rows.length)} icon={PackageOpen} />
           <StatCard label="Active" value={String(activeCount)} icon={Truck} accent={activeCount > 0} />
@@ -169,7 +173,7 @@ export default function OwnerShipments() {
               {(Object.keys(viewLabels) as View[]).map((item) => (
                 <button
                   key={item}
-                  onClick={() => setParams(item === "all" ? {} : { view: item })}
+                  onClick={() => { const next = new URLSearchParams(params); if (item === "all") next.delete("view"); else next.set("view", item); setParams(next); }}
                   className={`whitespace-nowrap rounded-md px-3 py-2 text-[11px] font-bold uppercase tracking-wide transition-colors ${
                     view === item
                       ? "bg-signal text-signal-foreground shadow-sm"
@@ -214,7 +218,7 @@ export default function OwnerShipments() {
               >
                 <div className="min-w-0">
                   <div className="mb-1 flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-[10px] text-muted-foreground">#{load.id}</span>
+                    <span className="font-mono text-[10px] text-muted-foreground">#{load.id}</span><ContractLabel load={load} />
                     <StatusChip status={displayStatusForLoad(load, matches, trips, disputes)} />
                     {load.recurrence?.active && (
                       <span className="rounded bg-signal/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-signal">

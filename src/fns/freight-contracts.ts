@@ -24,7 +24,8 @@ export interface FreightContract extends ContractTerms {
   id: string;
   organisationId: string;
   companyName: string;
-  status: "DRAFT" | "ARCHIVED";
+  status: "DRAFT" | "PUBLISHED" | "PAUSED" | "ARCHIVED";
+  publication?: { weightKg: number; pickupWindowHours: number; deliveryHours: number };
   revision: number;
   createdAt: string;
   updatedAt: string;

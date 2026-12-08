@@ -1,4 +1,4 @@
-import { ContractMatching } from "@/components/tamp/contracts/ContractMatching";
+import { ContractOperations } from "@/components/tamp/contracts/ContractOperations";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -132,9 +132,12 @@ export default function ContractsPage() {
                     )}
                   </div>
                   <ContractTermsView contract={data} />
-                  {data.status === "DRAFT" && (
-                    <ContractMatching key={data.id + data.revision} contract={data} />
-                  )}
+                  <ContractOperations
+                    key={data.id}
+                    contract={data}
+                    canWrite={canWrite}
+                    done={(record) => void saved(record)}
+                  />
                   <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
                     <h3 className="border-b border-border p-4 text-xs font-bold uppercase">
                       Agreement history
@@ -154,7 +157,11 @@ export default function ContractsPage() {
                                   ? "Draft created"
                                   : event.event === "ARCHIVED"
                                     ? "Contract archived"
-                                    : "Terms updated"}{" "}
+                                    : event.event === "PUBLISHED"
+                                      ? "Contract published"
+                                      : event.event === "PAUSED"
+                                        ? "Future posting paused"
+                                        : "Terms updated"}{" "}
                                 · Revision {event.revision}
                               </p>
                               {event.reason && (
@@ -211,6 +218,8 @@ export default function ContractsPage() {
                   >
                     <option value="">All statuses</option>
                     <option value="DRAFT">Drafts</option>
+                    <option value="PUBLISHED">Published</option>
+                    <option value="PAUSED">Paused</option>
                     <option value="ARCHIVED">Archived</option>
                   </select>
                 </div>
