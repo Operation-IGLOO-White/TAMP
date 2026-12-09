@@ -1,3 +1,4 @@
+import { useReturnLoads } from "@/lib/use-return-loads";
 import { useCharterEngagements } from "@/lib/use-charter-engagements";
 import { displayStatusForLoad } from "@/lib/tamp-selectors";
 import { Link, useNavigate } from "@/lib/nav";
@@ -390,6 +391,7 @@ function navItemActive(item: NavItem, pathname: string, search: string) {
 function useSidebarCounts(playSound = true): Record<string, number> {
   const { role, me, matches, trips, dispatches, parties, trucks, vehicles, disputes, loads } = useTamp();
   const passengerCount = useCharterEngagements().data ?? 0;
+  const returnMatchCount = useReturnLoads(role === "TRANSPORTER").data?.total ?? 0;
   const counts = useMemo(() => {
     const latestDispatch = new Map<string, (typeof dispatches)[number]>();
     for (const assignment of dispatches) {
@@ -405,8 +407,8 @@ function useSidebarCounts(playSound = true): Record<string, number> {
         const load = loads.find((item) => item.id === match.loadId);
         const truck = trucks.find((item) => item.id === match.truckPostingId);
         if (!load || !truck) return false;
-        if (match.status === "OFFERED") return true;
-        if (match.status === "ACCEPTED") return !["COMPLETED", "CLOSED"].includes(load.status);
+        if (match.status === "OFFERED") return ["POSTED", "MATCHED"].includes(load.status);
+        if (match.status === "ACCEPTED") return ["POSTED", "MATCHED"].includes(load.status);
         return match.status === "SUGGESTED" && truck.status === "AVAILABLE"
           && !requestedLoadIds.has(load.id)
           && displayStatusForLoad(load, matches, trips, disputes) === "POSTED";
@@ -416,7 +418,7 @@ function useSidebarCounts(playSound = true): Record<string, number> {
         return latestDispatch.get(trip.id)?.status !== "ACCEPTED";
       }).length;
       return {
-        "/transporter/engagements": engagementCount + passengerCount,
+        "/transporter/engagements": engagementCount + passengerCount + returnMatchCount,
         "/transporter/dispatch": dispatchCount,
         "/driver": activeTrips.length,
       };
@@ -456,7 +458,7 @@ function useSidebarCounts(playSound = true): Record<string, number> {
       };
     }
     return {};
-  }, [dispatches, matches, me.id, role, trips, parties, trucks, vehicles, disputes, loads, passengerCount]);
+  }, [dispatches, matches, me.id, role, trips, parties, trucks, vehicles, disputes, loads, passengerCount, returnMatchCount]);
   const total = Object.values(counts).reduce((sum, value) => sum + value, 0);
   const previous = useRef<number | null>(null);
   useEffect(() => {

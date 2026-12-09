@@ -15,6 +15,20 @@ import { useTamp } from "@/context/TampContext";
 import { userFacingError } from "@/lib/api-errors";
 import type { TripConversation, TripMessage } from "@/types/domain";
 
+const messageDateTime = new Intl.DateTimeFormat("en-ZA", {
+  timeZone: "Africa/Johannesburg",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
+const formatMessageDate = (value: string) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Date unavailable" : `${messageDateTime.format(date)} SAST`;
+};
+
 export default function MessagesPage() {
   const { me, loads, parties } = useTamp();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -251,6 +265,9 @@ export default function MessagesPage() {
                   <p className="mt-1 truncate text-xs text-muted-foreground">
                     {conversation.lastMessage ?? "Conversation opened"}
                   </p>
+                  <time dateTime={conversation.lastMessageAt || conversation.createdAt} className="mt-1 block text-[10px] text-muted-foreground">
+                    {formatMessageDate(conversation.lastMessageAt || conversation.createdAt)}
+                  </time>
                 </button>
               );
             })}
@@ -315,6 +332,9 @@ export default function MessagesPage() {
                       className="mx-auto max-w-md rounded-full bg-steel/60 px-4 py-1.5 text-center text-[10px] font-semibold text-muted-foreground"
                     >
                       {message.text}
+                      <time dateTime={message.createdAt} className="mt-1 block font-normal opacity-70">
+                        {formatMessageDate(message.createdAt)}
+                      </time>
                     </div>
                   ) : (
                     <div
@@ -344,12 +364,9 @@ export default function MessagesPage() {
                             {message.attachmentName ?? "Attachment"}
                           </a>
                         )}
-                        <div className="mt-1 text-right text-[9px] opacity-60">
-                          {new Date(message.createdAt).toLocaleTimeString("en-ZA", {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </div>
+                        <time dateTime={message.createdAt} className="mt-1 block text-right text-[10px] opacity-70">
+                          {formatMessageDate(message.createdAt)}
+                        </time>
                       </div>
                     </div>
                   ),

@@ -1,3 +1,4 @@
+import { useReturnLoads } from "@/lib/use-return-loads";
 import { useContractLoads } from "@/components/tamp/contracts/contract-loads";
 import { ContractFilter } from "@/components/tamp/contracts/ContractFilter";
 import { LoadPlanningTabs } from "@/components/tamp/LoadPlanningTabs";
@@ -42,6 +43,7 @@ function EngagementsPage() {
   const [params, setParams] = useSearchParams();
   const service = params.get("contract") ? "freight" : params.get("service") ?? "all";
   const passengerCount = useCharterEngagements().data ?? 0;
+  const returnMatchCount = useReturnLoads().data?.total ?? 0;
   const {
     authParty,
     loads: allLoads,
@@ -169,6 +171,7 @@ function EngagementsPage() {
           <StatTile label="Opportunities" value={opportunities.length} tone="muted" />
         </div>
 
+        {returnMatchCount > 0 && <Link to="/transporter/engagements?service=freight#return-reservations" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-signal/40 bg-signal/10 p-4 text-sm font-bold"><span>Return-trip matches <span className="ml-2 rounded-full bg-signal px-2 py-0.5 text-signal-foreground">{returnMatchCount}</span></span><span className="text-signal">View return loads →</span></Link>}
         {service !== "passenger" && <LoadPlanningTabs transporter />}
 
         {service !== "freight" && <section className="grid gap-3">

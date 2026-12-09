@@ -158,6 +158,7 @@ function NotificationsPage() {
                     <div className="mt-0.5 whitespace-normal break-words text-xs leading-5 text-muted-foreground">
                       {n.detail}
                     </div>
+                    {n.subjectType === "RETURN_MATCH" && <span className="mt-2 inline-block text-[10px] font-bold text-signal">View return-load match →</span>}
                     {n.subjectType === "RETURN_DISPATCH" && (
                       <span className="mt-2 inline-block rounded-md bg-signal px-2 py-1 text-[10px] font-bold text-signal-foreground">
                         {role === "TRANSPORTER" ? "Open Dispatch" : "View shipment"}

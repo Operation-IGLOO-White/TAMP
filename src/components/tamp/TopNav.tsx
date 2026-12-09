@@ -218,10 +218,10 @@ function NotificationsMenu() {
         toast.info(notification.title, {
           description: notification.detail,
           duration: 10_000,
-          ...(notification.title === "New matching load"
+          ...((notification.title === "New matching load" || notification.subjectType === "RETURN_MATCH")
             ? {
                 action: {
-                  label: "View job",
+                  label: notification.subjectType === "RETURN_MATCH" ? "View return load" : "View job",
                   onClick: () => {
                     setLocallyRead((current) =>
                       saveReadNotificationIds(authParty?.id, authParty?.activeOrganisationId, [
@@ -239,7 +239,7 @@ function NotificationsMenu() {
                     void markServerRead([notification.id]).catch(() =>
                       queryClient.invalidateQueries({ queryKey: ["notifications"] }),
                     );
-                    navigate({ to: "/transporter/engagements" });
+                    navigate({ to: notification.subjectType === "RETURN_MATCH" ? "/transporter/engagements?service=freight#return-reservations" : "/transporter/engagements" });
                   },
                 },
               }
@@ -247,7 +247,7 @@ function NotificationsMenu() {
         });
       }
     }
-  }, [server, navigate]);
+  }, [server, navigate, authParty?.id, authParty?.activeOrganisationId, queryClient]);
   const serverNotifs: Notification[] = server.map((n) => ({
     id: n.id,
     title: n.title,
@@ -368,6 +368,7 @@ function NotificationsMenu() {
                     <div className="mt-0.5 break-words text-[11px] leading-4 text-muted-foreground">
                       {n.detail}
                     </div>
+                    {n.subjectType === "RETURN_MATCH" && <span className="mt-2 inline-block text-[10px] font-bold text-signal">View return-load match →</span>}
                     {n.subjectType === "RETURN_DISPATCH" && (
                       <span className="mt-2 inline-block rounded-md bg-signal px-2 py-1 text-[10px] font-bold text-signal-foreground">
                         {role === "TRANSPORTER" ? "Open Dispatch" : "View shipment"}

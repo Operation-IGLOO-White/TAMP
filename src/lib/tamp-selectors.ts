@@ -49,6 +49,7 @@ export type NotifTarget =
         | "/transporter/engagements#shared-agreements"
         | "/owner/offers#return-reservations"
         | "/transporter/engagements#return-reservations"
+        | "/transporter/engagements?service=freight#return-reservations"
         | `/passenger-charter?booking=${string}`
         | `/asset-hire?booking=${string}`
         | "/owner/board"
@@ -92,6 +93,7 @@ export function notificationTarget(
   if (n.subjectType === "SHARED_LOAD") {
     return {kind:"route",to:role === "FREIGHT_OWNER" ? "/owner/offers#shared-agreements" : "/transporter/engagements#shared-agreements"};
   }
+  if (n.subjectType === "RETURN_MATCH") return { kind: "route", to: "/transporter/engagements?service=freight#return-reservations" };
   if (n.subjectType === "RETURN_RESERVATION") {
     return {
       kind: "route",

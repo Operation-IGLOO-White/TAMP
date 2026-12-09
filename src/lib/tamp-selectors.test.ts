@@ -37,3 +37,8 @@ describe("return-load notification destinations", () => {
     ).toEqual({ kind: "route", to: "/transporter/dispatch?tripId=TP-1" });
   });
 });
+
+it("opens return-match notifications in the freight return-load tab", () => {
+  expect(notificationTarget("TRANSPORTER", { subjectType: "RETURN_MATCH", subjectId: "LD-next" },
+    { matches: [], trips: [], disputes: [] })).toEqual({ kind: "route", to: "/transporter/engagements?service=freight#return-reservations" });
+});

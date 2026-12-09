@@ -55,14 +55,14 @@ export function LoadPlanningTabs({ transporter = false }: { transporter?: boolea
               select(next);
               document.getElementById(`${id}-tab-${tabs[next]?.key}`)?.focus();
             }}
-            className={`shrink-0 rounded-lg px-4 py-2 text-sm font-bold transition-colors motion-reduce:transition-none ${selected === index ? "bg-signal text-signal-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+            className={`shrink-0 rounded-lg px-4 py-2 text-sm font-bold transition-colors motion-reduce:transition-none ${selected === index ? "bg-signal text-signal-foreground" : tab.key === "return-reservations" && (returnLoads.data?.total ?? 0) > 0 ? "bg-signal/10 text-foreground ring-1 ring-inset ring-signal/40 hover:bg-signal/20" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
           >
             {tab.label}
             {transporter &&
               tab.key === "return-reservations" &&
               (returnLoads.data?.total ?? 0) > 0 && (
                 <span
-                  className="ml-2 rounded-full bg-signal/20 px-2 py-0.5 text-xs"
+                  className="ml-2 rounded-full bg-signal px-2 py-0.5 text-xs text-signal-foreground"
                   aria-label={`${returnLoads.data?.total} return-load recommendations`}
                 >
                   {returnLoads.data?.total}

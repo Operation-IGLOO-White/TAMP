@@ -120,6 +120,10 @@ test.describe("return-load lifecycle with the real backend", () => {
     const owner = await login(browser, "owner");
     const driver = await login(browser, "driver");
     try {
+      await carrier.page.goto("/transporter/engagements#return-reservations");
+      await expect(carrier.page.getByRole("link", { name: /^Engagements/ }).first().getByLabel("1 pending")).toBeVisible();
+      await expect(carrier.page.getByRole("link", { name: /Return-trip matches.*View return loads/ })).toBeVisible();
+      await expect(carrier.page.getByRole("tab", { name: /Return loads/ })).toContainText("1");
       await propose(carrier.page);
       await approve(owner.page);
       await expect(owner.page.getByRole("button", { name: "Review route & terms", exact: true })).toHaveCount(0);
