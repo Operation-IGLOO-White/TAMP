@@ -119,3 +119,57 @@ it("uses refreshed road travel time without modifying the accepted planning term
   expect(result.shortfallMinutes).toBe(30);
   expect(roadItem.planning.travelMinutes).toBe(30);
 });
+
+it("uses the completion event rather than the old deadline or later notes", () => {
+  const completed = {
+    ...parent,
+    status: "COMPLETED",
+    events: [
+      { status: "COMPLETED", at: "2026-12-06T06:00:00Z" },
+      { status: "IN_TRANSIT", at: "2026-12-06T12:00:00Z" },
+    ],
+  } as Trip;
+  const result = returnReadiness(
+    {
+      ...item,
+      planning: {
+        ...item.planning,
+        projection: { ...item.planning.projection, readyAt: "invalid old estimate" },
+      },
+    },
+    completed,
+    { ...source, deliveryBy: "2026-12-08T08:00:00Z" },
+    undefined,
+    undefined,
+    now,
+  );
+  expect(result.label).toBe("Reserved");
+  expect(result.arrivalAt).toBe("2026-12-06T07:30:00.000Z");
+});
+
+it("shows a passed pickup warning for an activated job even with an accepted driver", () => {
+  const result = returnReadiness(
+    { ...item, status: "ACTIVATED" },
+    parent,
+    source,
+    { status: "SCHEDULED" } as Trip,
+    { status: "ACCEPTED" } as DispatchAssignment,
+    Date.parse("2026-12-06T10:08:00Z"),
+  );
+  expect(result.label).toBe("Pickup overdue");
+  expect(result.pickupWarning).toContain("Pickup window has passed");
+});
+
+it("does not label a collected or completed next job as pickup overdue", () => {
+  for (const status of ["LOADED", "IN_TRANSIT", "COMPLETED"] as const) {
+    const result = returnReadiness(
+      { ...item, status: "ACTIVATED" },
+      parent,
+      source,
+      { status } as Trip,
+      undefined,
+      Date.parse("2026-12-07T10:08:00Z"),
+    );
+    expect(result.pickupWarning).toBeUndefined();
+  }
+});

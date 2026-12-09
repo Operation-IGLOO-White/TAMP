@@ -69,10 +69,8 @@ async function approve(page: Page) {
   await panel.getByRole("checkbox").check();
   await capture(page, "04-freight-owner-review", "Freight Owner reviews the incoming reservation terms and consents.");
   await panel.getByRole("button", { name: "Approve offer" }).click();
-  const approved = page.getByRole("button", { name: /Approved transporter offers/ });
-  await expect(approved).toHaveAttribute("aria-expanded", "false");
-  await approved.click();
-  await expect(panel.getByText("Offer approved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Confirmed upcoming waybills" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Approved transporter offers/ })).toHaveCount(0);
   await capture(page, "05-reserved", "Both parties approved. A future slot is reserved while the current delivery continues.");
 }
 async function state(page: Page) {
@@ -116,6 +114,29 @@ test.describe("return-load lifecycle with the real backend", () => {
       await carrier.context.close();
       await owner.context.close();
     }
+  });
+  test("confirmed upcoming waybill replaces offers and is visible to the driver", async ({ browser }) => {
+    const carrier = await login(browser, "carrier");
+    const owner = await login(browser, "owner");
+    const driver = await login(browser, "driver");
+    try {
+      await propose(carrier.page);
+      await approve(owner.page);
+      await expect(owner.page.getByRole("button", { name: "Review route & terms", exact: true })).toHaveCount(0);
+      await owner.page.getByRole("link", { name: /Open waybill/ }).click();
+      await expect(owner.page.getByText("WAYBILL", { exact: true })).toBeVisible();
+      await expect(owner.page.getByText(/Suggested trucks/)).toHaveCount(0);
+      await carrier.page.goto("/driver");
+      const upcoming = carrier.page.getByRole("region", { name: "Confirmed upcoming waybills" });
+      await expect(upcoming.getByRole("link", { name: /Open waybill/ })).toBeVisible();
+      await upcoming.getByRole("link", { name: /Open waybill/ }).click();
+      await expect(carrier.page.getByText("WAYBILL", { exact: true })).toBeVisible();
+      await driver.page.goto("/driver");
+      const driverUpcoming = driver.page.getByRole("region", { name: "Upcoming jobs after current delivery" });
+      await expect(driverUpcoming.getByText(/Confirmed upcoming job/)).toBeVisible();
+      await expect(driverUpcoming.getByRole("button", { name: "Start trip" })).toHaveCount(0);
+      await expect(driver.page.getByRole("button", { name: "Delivered", exact: true }).first()).toBeVisible();
+    } finally { await Promise.all([carrier.context.close(), owner.context.close(), driver.context.close()]); }
   });
   test("request, approve, dispatch and deliver an independent return trip", async ({ browser }) => {
     const carrier = await login(browser, "carrier");
@@ -206,7 +227,7 @@ test.describe("return-load lifecycle with the real backend", () => {
       fixture("delay");
       await carrier.page.reload();
       const panel = await reservations(carrier.page, "carrier");
-      await panel.getByRole("button", { name: "Review route & terms" }).click();
+      await panel.getByRole("button", { name: "Show details", exact: true }).click();
       await panel.getByText("Notification delivery (in-app inbox)").click();
       await expect(panel.getByText(/Pickup risk/).first()).toBeVisible();
       await capture(carrier.page, "18-delay-risk-and-receipts", "A simulated delay produces a pickup-risk warning and private in-app notification receipts.");

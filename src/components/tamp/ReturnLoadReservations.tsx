@@ -22,7 +22,7 @@ const date = (s: string) =>
   }).format(new Date(s));
 const labels = {
   REQUESTED: "Awaiting freight owner",
-  RESERVED: "Reserved after current trip",
+  RESERVED: "Confirmed upcoming job",
   NEEDS_REVIEW: "Needs a fresh review",
   CANCELLED: "Cancelled",
   ACTIVATED: "Moved to Dispatch",
@@ -105,18 +105,20 @@ export function ReturnLoadReservations({
   search?: string;
   statuses?: ReturnReservation["status"][];
 }) {
-  const { authParty, trucks, parties } = useTamp();
+  const { authParty, trucks, parties, refreshDomain } = useTamp();
   const [history, setHistory] = useState(false);
   const query = useReturnReservations();
   const client = useQueryClient();
   const refresh = () => {
     client.invalidateQueries({ queryKey: ["return-reservations"] });
     client.invalidateQueries({ queryKey: ["return-loads"] });
+    void refreshDomain();
   };
   if (!authParty?.permissions?.includes("matches.read")) return null;
   const active = query.data?.filter((r) => !["CANCELLED", "ACTIVATED"].includes(r.status)) ?? [];
   const visible = (history ? (query.data ?? []) : active).filter((item) => {
     if (statuses && !statuses.includes(item.status)) return false;
+    if (loadIds && !loadIds.includes(item.loadId)) return false;
     if (ownerMatches && (!item.incoming || (loadIds && !loadIds.includes(item.loadId))))
       return false;
     const truck = trucks.find((entry) => entry.id === item.truckId);
@@ -154,7 +156,7 @@ export function ReturnLoadReservations({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
         <div>
           <h2 className="font-bold">
-            Future return loads{" "}
+            Upcoming jobs & requests{" "}
             <span className="ml-2 rounded-full bg-signal/15 px-2 text-sm">{active.length}</span>
           </h2>
           <p className="text-xs text-muted-foreground">
@@ -272,7 +274,7 @@ function Reservation({
             {ownerMatch
               ? {
                   REQUESTED: "Transporter offer",
-                  RESERVED: "Offer approved",
+                  RESERVED: "Confirmed upcoming job",
                   NEEDS_REVIEW: "Needs review",
                   CANCELLED: "Cancelled",
                   ACTIVATED: "Confirmed",
@@ -286,14 +288,14 @@ function Reservation({
             <strong className="font-mono">{formatMoney(item.planning.rate)}</strong>
           )}
         </div>
-        <button
+        {item.status === "RESERVED" && item.confirmedMatchId ? <div className="mt-3 flex items-center gap-3"><Link to={`/owner/loads/${item.loadId}`} className="inline-block rounded-lg bg-signal px-4 py-2.5 text-xs font-black uppercase text-signal-foreground">Open waybill</Link><button type="button" aria-expanded={open} className="text-xs font-bold text-signal" onClick={() => setOpen(!open)}>{open ? "Hide details" : "Show details"}</button></div> : <button
           type="button"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
           className="mt-3 rounded-lg bg-signal px-4 py-2.5 text-xs font-black uppercase text-signal-foreground"
         >
           Review route & terms
-        </button>
+        </button>}
         {open && (
           <ReturnLoadReview
             item={item.planning}

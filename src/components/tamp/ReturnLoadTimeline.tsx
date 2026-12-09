@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTamp } from "@/context/TampContext";
 import { getReturnReservations } from "@/fns/return-loads";
-import { returnReadiness } from "@/lib/return-readiness";
+import { actualCompletionAt, returnReadiness } from "@/lib/return-readiness";
 import { Link } from "@/lib/nav";
 import { ReturnLoadReservations } from "./ReturnLoadReservations";
 
@@ -88,7 +88,7 @@ export function ReturnLoadTimeline() {
             const next = trips.find((t) => t.id === item.activatedTripId);
             const assignment = [...dispatches].reverse().find((d) => d.tripId === next?.id);
             const state = returnReadiness(item, parent, source, next, assignment);
-            const warning = ["At risk", "Needs review"].includes(state.label);
+            const warning = ["At risk", "Needs review", "Pickup overdue"].includes(state.label);
             return (
               <article
                 key={item.id}
@@ -107,6 +107,14 @@ export function ReturnLoadTimeline() {
                     {state.label}
                   </span>
                 </div>
+                {state.pickupWarning && (
+                  <p
+                    role="alert"
+                    className="rounded-lg bg-danger/10 p-3 text-sm font-semibold text-danger"
+                  >
+                    {state.pickupWarning}
+                  </p>
+                )}
                 <div className="grid gap-3 md:grid-cols-3">
                   <div className="min-w-0 rounded-xl border border-border p-3">
                     <p className="text-xs font-bold text-muted-foreground">1 · Current delivery</p>
@@ -114,7 +122,9 @@ export function ReturnLoadTimeline() {
                       {source?.destination.label ?? "Current trip"}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {parent?.status.replaceAll("_", " ") ?? "Awaiting synchronisation"}
+                      {actualCompletionAt(parent)
+                        ? `Completed ${date(actualCompletionAt(parent)!)} SAST · actual delivery time`
+                        : (parent?.status.replaceAll("_", " ") ?? "Awaiting synchronisation")}
                     </p>
                   </div>
                   <div className="min-w-0 rounded-xl border border-border p-3">

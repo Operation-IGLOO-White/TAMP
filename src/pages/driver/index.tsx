@@ -1,3 +1,4 @@
+import { UpcomingConfirmedWaybills, UpcomingReturnJobs } from "@/components/tamp/UpcomingReturnJobs";
 import { SharedDriverJobs } from "@/components/tamp/SharedJourneyViews";
 import {
   CheckCircle2,
@@ -324,6 +325,8 @@ function DriverJobs() {
       <div className="flex h-full flex-col lg:flex-row">
         {/* ── Loads list ─────────────────────────────────────────── */}
         <div className="flex w-full shrink-0 flex-col border-b border-border lg:w-[400px] lg:border-b-0 lg:border-r">
+          <UpcomingConfirmedWaybills />
+          <UpcomingReturnJobs />
           <div className="border-b border-border p-4 sm:p-5">
             <div className="mb-3 flex items-center justify-between gap-3">
               <h1 className="text-xl font-extrabold tracking-tight">My jobs</h1>

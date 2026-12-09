@@ -222,6 +222,8 @@ export interface VehicleDriverAssignment {
 }
 
 export interface Match {
+  returnReservationId?: UUID;
+  parentTripId?: UUID;
   confirmedByOwnerAt?: string;
   confirmedByTransporterAt?: string;
   id: UUID; // display ref: MT-0311

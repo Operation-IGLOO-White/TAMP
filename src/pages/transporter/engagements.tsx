@@ -80,7 +80,7 @@ function EngagementsPage() {
       .map((m) => {
         const load = loadById.get(m.loadId);
         const truck = truckById.get(m.truckPostingId);
-        return load && truck
+        return load && truck && ["POSTED", "MATCHED"].includes(load.status)
           ? { load, truck, operator: partyById.get(truck.transporterId), score: m.score }
           : null;
       })

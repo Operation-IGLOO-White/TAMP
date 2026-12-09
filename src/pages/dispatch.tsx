@@ -407,12 +407,13 @@ function JobCard(p: ColumnProps & { job: Job }) {
   const selectedAvailable = selectedDriver
     ? selectedEligibility?.eligible === true && driverCanTake(selectedDriver.id, job, p.allJobs)
     : false;
-  const open = p.expanded === trip.id; const late = +new Date(load.pickupWindow.from) < Date.now() && trip.status === "SCHEDULED";
+  const open = p.expanded === trip.id; const late = +new Date(load.pickupWindow.to) < Date.now() && ["SCHEDULED", "EN_ROUTE_PICKUP"].includes(trip.status);
   return <article className="overflow-hidden rounded-xl border border-border bg-card shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
     <button onClick={() => p.setExpanded(open ? null : trip.id)} className="w-full p-3 text-left">
       <div className="flex items-start justify-between gap-2"><div className="min-w-0"><div className="truncate font-mono text-[10px] text-muted-foreground">{load.reference || load.id}</div><div className="mt-1 text-sm font-black">{truck.registration}</div></div><Badge queue={p.queue} /></div>
       <div className="mt-3 space-y-2"><RouteRow label={shortPlace(load.origin.label)} /><RouteRow label={shortPlace(load.destination.label)} end /></div>
       <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3 text-[10px]"><Small label="Pickup" value={formatDate(load.pickupWindow.from)} danger={late} /><Small label="Driver" value={driver?.contactName ?? "Unassigned"} /></div>
+      {late && <p role="alert" className="mt-3 rounded-lg bg-danger/10 p-2 text-xs font-semibold text-danger">Pickup window has passed. Contact the freight owner to confirm collection.</p>}
       {(late || p.driverConflicts.has(trip.id) || p.truckConflicts.has(trip.id)) && <div className="mt-3 flex flex-wrap gap-1">{late && <Warning text="Pickup overdue" />}{p.driverConflicts.has(trip.id) && <Warning text="Driver conflict" />}{p.truckConflicts.has(trip.id) && <Warning text="Truck conflict" />}</div>}
       <div className="mt-3 flex justify-between text-[9px] font-bold uppercase text-muted-foreground"><span>{trip.status.replaceAll("_", " ")}</span><span className="flex items-center gap-1 text-foreground">Manage <ChevronRight className={`size-3 ${open ? "rotate-90" : ""}`} /></span></div>
     </button>

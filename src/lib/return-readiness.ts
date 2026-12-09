@@ -5,6 +5,7 @@ export type ReturnReadiness = {
   label:
     | "Awaiting approval"
     | "Reserved"
+    | "Pickup overdue"
     | "At risk"
     | "Needs review"
     | "Needs driver"
@@ -15,12 +16,13 @@ export type ReturnReadiness = {
     | "Cancelled";
   detail: string;
   arrivalAt?: string;
+  pickupWarning?: string;
   shortfallMinutes?: number;
 };
 const time = (value?: string | null) => (value ? Date.parse(value) : NaN);
 
 /** Planning only: never changes an approval, truck status or dispatch assignment. */
-export function returnReadiness(
+function readiness(
   item: ReturnReservation,
   parent: Trip | undefined,
   source: Load | undefined,
@@ -36,6 +38,13 @@ export function returnReadiness(
       detail:
         item.history.at(-1)?.detail || "Review changed availability and request fresh approval.",
     };
+  const closesAt = time(item.planning.pickupWindow.to);
+  const pickupWarning =
+    Number.isFinite(closesAt) &&
+    now > closesAt &&
+    (!next || ["SCHEDULED", "EN_ROUTE_PICKUP"].includes(next.status))
+      ? "Pickup window has passed. Contact the freight owner to confirm collection before dispatch."
+      : undefined;
   if (item.status === "ACTIVATED") {
     if (!next)
       return {
@@ -48,6 +57,7 @@ export function returnReadiness(
       return { label: "Cancelled", detail: "The return trip was cancelled." };
     if (next.status !== "SCHEDULED")
       return { label: "In progress", detail: "The return trip has started." };
+    if (pickupWarning) return { label: "Pickup overdue", detail: pickupWarning, pickupWarning };
     if (assignment?.status === "ACCEPTED")
       return {
         label: "Ready for dispatch",
@@ -90,7 +100,7 @@ export function returnReadiness(
   );
   const arrival = ready + (item.liveRoute?.durationMin ?? item.planning.travelMinutes) * 60_000;
   const closes = time(item.planning.pickupWindow.to);
-  if (![savedReady, finish, arrival, closes].every(Number.isFinite))
+  if (![...(completed ? [] : [savedReady]), finish, arrival, closes].every(Number.isFinite))
     return { label: "Needs review", detail: "A reliable completion or pickup time is missing." };
   const arrivalAt = new Date(arrival).toISOString();
   if (arrival > closes) {
@@ -117,4 +127,33 @@ export function returnReadiness(
         ? "Current delivery is complete. Waiting for the backend's final checks and creation of the next trip."
         : "Current delivery must finish before this reservation can enter Dispatch.",
   };
+}
+
+export const actualCompletionAt = (trip?: Trip) =>
+  trip?.status === "COMPLETED"
+    ? trip.events?.filter((event) => event.status === "COMPLETED").at(-1)?.at
+    : undefined;
+
+export function returnReadiness(
+  item: ReturnReservation,
+  parent: Trip | undefined,
+  source: Load | undefined,
+  next: Trip | undefined,
+  assignment: DispatchAssignment | undefined,
+  now = Date.now(),
+): ReturnReadiness {
+  const state = readiness(item, parent, source, next, assignment, now);
+  const closes = time(item.planning.pickupWindow.to);
+  if (
+    now > closes &&
+    !["CANCELLED", "COMPLETED"].includes(state.label) &&
+    (!next || ["SCHEDULED", "EN_ROUTE_PICKUP"].includes(next.status))
+  ) {
+    return {
+      ...state,
+      pickupWarning:
+        "Pickup window has passed. Contact the freight owner to confirm collection before dispatch.",
+    };
+  }
+  return state;
 }

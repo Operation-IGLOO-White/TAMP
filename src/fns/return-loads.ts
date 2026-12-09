@@ -101,6 +101,7 @@ export interface ReturnReservation {
   organisationId?: string;
   termsHash: string;
   activatedTripId?: string;
+  confirmedMatchId?: string;
   preferences?: ReturnLoadPreferences;
   commercialTerms?: { load: { deliveryBy?: string } };
   planning: ReturnLoadRecommendation;

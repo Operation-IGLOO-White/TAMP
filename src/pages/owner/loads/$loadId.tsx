@@ -1,3 +1,4 @@
+import { ReturnLoadReservations } from "@/components/tamp/ReturnLoadReservations";
 import { SharedShipmentHistory } from "@/components/tamp/SharedJourneyViews";
 import { useSharedJourneys } from "@/fns/shared-journeys";
 import { trpc } from "@/lib/trpc";
@@ -141,7 +142,7 @@ function LoadDetail() {
     queryFn: () => trpc.query<{ moves: { id: string }[] }>("assetHire.list"),
     enabled: role === "TRANSPORTER" && assetMove,
   });
-  const canOpen = role === "FREIGHT_OWNER" || (
+  const canOpen = role === "FREIGHT_OWNER" || (role === "TRANSPORTER" && matches.some(match => match.loadId === loadId && match.status === "CONFIRMED")) || (
     assetMove && assetWorkspace.data?.moves.some((move) => move.id === loadId)
   );
   const backTo = assetMove ? "/asset-hire?view=moves" : "/owner/board";
@@ -150,7 +151,7 @@ function LoadDetail() {
   const [scored, setScored] = useState<ScoredMatch[]>([]);
   useEffect(() => {
     let cancelled = false;
-    if (!load || !owner || !canOpen || role === "TRANSPORTER") {
+    if (!load || !owner || !canOpen || role === "TRANSPORTER" || load.status === "CONFIRMED") {
       setScored([]);
       return;
     }
@@ -274,6 +275,7 @@ function LoadDetail() {
     const shipmentComplete = deliveredAllocations.length === requiredAllocations && outstandingAllocations === 0;
     const contractCanBeCancelled =
       canCancelTrips &&
+      !(match?.returnReservationId && !trip) &&
       allocations.length > 0 &&
       !["COMPLETED", "CLOSED", "CANCELLED"].includes(load.status);
     const allocatedTruckIds = new Set(allocations.map((item) => item.match.truckPostingId));
@@ -385,6 +387,11 @@ function LoadDetail() {
         <div className="grid grid-cols-1 items-start gap-4 p-3 sm:p-6 lg:grid-cols-[minmax(360px,440px)_1fr] lg:gap-6">
           <div>
             {allocations.length > 1 && <div className="mb-2 rounded-lg border border-signal/30 bg-signal/10 px-3 py-2 text-[10px] font-bold text-foreground">Viewing the waybill and timeline for {allocations.find((item) => item.match.id === match?.id)?.truck?.registration ?? "the first allocation"}. Select another truck in Fleet allocation lifecycle to switch.</div>}
+            {match?.returnReservationId && !trip && <section className="mb-4 rounded-xl border border-signal/40 bg-signal/5 p-4 text-sm">
+              <h2 className="font-bold">Confirmed upcoming job</h2>
+              <p className="mt-1">Your waybill is confirmed. Dispatch opens after the truck completes its current delivery and passes final checks.</p>
+              <details className="mt-3"><summary className="cursor-pointer font-bold text-signal">Manage upcoming booking</summary><ReturnLoadReservations statuses={["RESERVED", "NEEDS_REVIEW"]} loadIds={[load.id]} /></details>
+            </section>}
             <Waybill load={load} {...(match?.id ? { matchId: match.id } : {})} />
           </div>
 

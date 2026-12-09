@@ -45,7 +45,7 @@ export default function OwnerOffers() {
   const [query, setQuery] = useState("");
   const [review, setReview] = useState<Candidate | null>(null);
   const [batchReview, setBatchReview] = useState<{ load: Load; candidates: BatchEngagementCandidate[] } | null>(null);
-  const postedLoads = useMemo(() => loads.filter((load) => load.status === "POSTED" || load.status === "MATCHED"), [loads]);
+  const postedLoads = useMemo(() => loads.filter((load) => (load.status === "POSTED" || load.status === "MATCHED") && matches.filter(match => match.loadId === load.id && match.status === "CONFIRMED").length < (load.trucksRequired ?? 1)), [loads, matches]);
 
   const candidates = useMemo(() => {
     const result = new Map<string, Candidate>();
@@ -79,6 +79,10 @@ export default function OwnerOffers() {
         <Summary label="System suggestions" value={suggestionCount} icon={Star} />
         <Summary label="Awaiting transporter" value={awaitingTransporterCount} icon={ShieldCheck} accent={awaitingTransporterCount > 0} />
       </section>
+      {incomingOffers.some(item => item.status === "RESERVED") && <section className="app-surface p-4">
+        <h2 className="font-bold">Confirmed upcoming waybills</h2><p className="mt-1 text-xs text-muted-foreground">Approved work has left offers. Collection follows the truck’s current delivery.</p>
+        <div className="mt-3 space-y-2">{incomingOffers.filter(item => item.status === "RESERVED").map(item => <Link key={item.id} to={`/owner/loads/${item.loadId}`} className="flex flex-wrap justify-between gap-2 rounded-xl border border-border p-3 text-sm"><span>{item.registration} · {item.planning.origin.label} → {item.planning.destination.label}</span><span className="font-bold text-signal">Open waybill</span></Link>)}</div>
+      </section>}
       <section className="app-surface overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
           <div><h2 className="font-black">Matches and allocations</h2><p className="mt-1 text-xs text-muted-foreground">Review pending matches and monitor accepted trucks awaiting confirmation from their transporter.</p></div>
@@ -91,9 +95,6 @@ export default function OwnerOffers() {
             {(priorityRequests.length > 0 || incomingOffers.some((item) => ["REQUESTED", "NEEDS_REVIEW"].includes(item.status))) && <CollapsibleMatches title="Transporter requests" description="Needs your review · direct requests appear before system suggestions." count={priorityRequests.length + incomingOffers.filter((item) => ["REQUESTED", "NEEDS_REVIEW"].includes(item.status)).length} priority>
               <ReturnLoadReservations ownerMatches statuses={["REQUESTED", "NEEDS_REVIEW"]} loadIds={loads.map((load) => load.id)} search={query} />
               {priorityRequests.length > 0 && <div className="grid gap-4 lg:grid-cols-2">{priorityRequests.map((candidate) => <OfferCard key={`${candidate.load.id}:${candidate.truck.id}`} candidate={candidate} canManage={canManage} onReview={() => setReview(candidate)} />)}</div>}
-            </CollapsibleMatches>}
-            {incomingOffers.some((item) => item.status === "RESERVED") && <CollapsibleMatches title="Approved transporter offers" description="Vehicles reserved for upcoming work." count={incomingOffers.filter((item) => item.status === "RESERVED").length}>
-              <ReturnLoadReservations ownerMatches statuses={["RESERVED"]} loadIds={loads.map((load) => load.id)} search={query} />
             </CollapsibleMatches>}
             {fleetPlans.length > 0 && <CollapsibleMatches title="Fleet matches and allocations" description="Expand a shipment to review its carriers and selected trucks." count={fleetPlans.length}>
               {fleetPlans.map((plan) => <FleetPlanCard key={plan.load.id} plan={plan} canManage={canManage} onReview={setReview} onReject={(candidate) => rejectMatch(candidate.load.id, candidate.truck.id)} onBatchReview={(candidates) => setBatchReview({ load: plan.load, candidates: candidates.map(toBatchCandidate) })} />)}
