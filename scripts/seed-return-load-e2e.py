@@ -73,6 +73,11 @@ else:
             put(db, "trips", {**parent, "status": "AT_PICKUP", "currentStopIndex": 0,
                 "geofences": {"PICKUP": {"inside": True}},
                 "events": [{"status": "AT_PICKUP", "at": iso(), "byUserId": users["driver"]["id"]}]})
+        if len(sys.argv) > 1 and sys.argv[1] in {"completed", "delivered"}:
+            parent = needed(db, "trips", "TP-parent").data
+            put(db, "trips", {**parent, "status": "DELIVERED" if sys.argv[1] == "delivered" else "COMPLETED", "progressPct": 100,
+                "events": [{"status": "DELIVERED" if sys.argv[1] == "delivered" else "COMPLETED", "at": iso(), "byUserId": users["driver"]["id"]}]})
+            put(db, "loads", {**load, "status": "CONFIRMED" if sys.argv[1] == "delivered" else "COMPLETED"})
         p=load["origin"] if len(sys.argv) > 1 and sys.argv[1] == "at-pickup" else load["destination"]
         next_load = needed(db, "loads", "LD-return").data
         put(db, "loads", {**next_load, "destination": {**p, "lat": p["lat"] + 0.01, "label": "Pretoria return delivery test gate"}})

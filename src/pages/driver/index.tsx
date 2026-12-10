@@ -1,3 +1,4 @@
+import { driverJobState } from "@/lib/driver-jobs";
 import { hasStartedNavigation } from "@/lib/navigation";
 import { UpcomingConfirmedWaybills, UpcomingReturnJobs } from "@/components/tamp/UpcomingReturnJobs";
 import { SharedDriverJobs } from "@/components/tamp/SharedJourneyViews";
@@ -194,7 +195,8 @@ function DriverJobs() {
       trips
         .filter((trip) => {
           const assignment = latestDispatchByTrip.get(trip.id);
-          return trip.status === "SCHEDULED" && assignment?.driverId === me.id && assignment.status === "OFFERED";
+          const match = matches.find(item => item.id === trip.matchId);
+          return driverJobState(trip, loads.find(item => item.id === match?.loadId), match, assignment, me.id) === "OFFERED";
         })
         .map((trip) => {
           const match = matches.find((item) => item.id === trip.matchId);
@@ -213,11 +215,8 @@ function DriverJobs() {
           if (trip.status === "CANCELLED") return false;
           if (me.role !== "DRIVER") return true;
           const assignment = latestDispatchByTrip.get(trip.id);
-          return (
-            trip.assignedDriverId === me.id &&
-            assignment?.driverId === me.id &&
-            assignment.status === "ACCEPTED"
-          );
+          const match = matches.find(item => item.id === trip.matchId);
+          return driverJobState(trip, loads.find(item => item.id === match?.loadId), match, assignment, me.id) === "ACCEPTED";
         })
         .map((trip) => {
           const match = matches.find((m) => m.id === trip.matchId);

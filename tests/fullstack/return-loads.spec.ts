@@ -281,6 +281,31 @@ test.describe("return-load lifecycle with the real backend", () => {
     } finally { await driver.context.close(); }
   });
 
+  for (const completionState of ["completed", "delivered"]) {
+  test(`owner rates once without save errors and driver sees feedback without a phantom Jobs badge (${completionState})`, async ({ browser }) => {
+    fixture(completionState);
+    const owner = await login(browser, "owner");
+    const driver = await login(browser, "driver");
+    try {
+      await owner.page.goto("/owner/loads/LD-parent");
+      await owner.page.getByRole("button", { name: "5 stars", exact: true }).click();
+      await owner.page.getByPlaceholder("Optional feedback").fill("Excellent driver and delivery");
+      const saved = owner.page.waitForResponse(response => response.url().includes("snapshot.sync") && response.request().method() === "POST");
+      await owner.page.getByRole("button", { name: "Submit", exact: true }).click();
+      expect((await saved).ok()).toBe(true);
+      await owner.page.reload();
+      await expect(owner.page.getByText("Rated 5/5", { exact: true })).toBeVisible();
+      await expect(owner.page.getByRole("button", { name: "5 stars", exact: true })).toHaveCount(0);
+      await expect(owner.page.getByText("Changes were not saved", { exact: true })).toHaveCount(0);
+      await driver.page.goto("/driver/profile");
+      const ratings = driver.page.getByRole("region", { name: "My driver ratings" });
+      await expect(ratings.getByText("Excellent driver and delivery", { exact: true })).toBeVisible();
+      await expect(ratings.getByText("1 review", { exact: true })).toBeVisible();
+      await driver.page.goto("/driver");
+      await expect(driver.page.getByRole("link", { name: /^My Jobs/ }).first().getByLabel(/pending/)).toHaveCount(0);
+    } finally { await Promise.all([owner.context.close(), driver.context.close()]); }
+  });
+  }
   test("request, approve, dispatch and deliver an independent return trip", async ({ browser }) => {
     const carrier = await login(browser, "carrier");
     const owner = await login(browser, "owner");

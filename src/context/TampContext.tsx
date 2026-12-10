@@ -241,7 +241,7 @@ interface Store extends State {
     action: DispatchAction,
     options?: { driverEmail?: string; note?: string; dispatchId?: string },
   ) => Promise<boolean>;
-  rateLoad: (loadId: string, stars: 1 | 2 | 3 | 4 | 5, comment: string, tags: string[]) => void;
+  rateLoad: (loadId: string, stars: 1 | 2 | 3 | 4 | 5, comment: string, tags: string[], tripId?: string) => void;
   flagDispute: (loadId: string, category: DisputeCategory, description: string) => void;
   resolveDispute: (loadId: string) => void;
   addFuelLog: (input: NewFuelInput) => void;
@@ -1391,13 +1391,15 @@ export function TampProvider({ children }: { children: ReactNode }) {
       // cargo owner rates the carrier, a truck owner rates the cargo owner.
       // Each party rates a given trip at most once, and the score rolls into
       // the ratee's running party rating.
-      rateLoad: (loadId, stars, comment, tags) =>
+      rateLoad: (loadId, stars, comment, tags, tripId) =>
         setState((s) => {
+          const selectedTrip = tripId ? s.trips.find(item => item.id === tripId) : undefined;
+          if (tripId && !selectedTrip) return s;
           const match = s.matches.find(
-            (m) => m.loadId === loadId && (m.status === "CONFIRMED" || m.status === "ACCEPTED"),
+            (m) => m.loadId === loadId && (selectedTrip ? m.id === selectedTrip.matchId : (m.status === "CONFIRMED" || m.status === "ACCEPTED")),
           );
-          const trip = tripForMatch(match?.id, s.trips);
-          if (!match || !trip) return s;
+          const trip = selectedTrip ?? tripForMatch(match?.id, s.trips);
+          if (!match || !trip || !["DELIVERED", "COMPLETED"].includes(trip.status)) return s;
           // one rating per rater per trip
           if (s.ratings.some((r) => r.tripId === trip.id && r.raterId === actorId)) return s;
 
@@ -1425,45 +1427,11 @@ export function TampProvider({ children }: { children: ReactNode }) {
             createdAt: new Date().toISOString(),
           };
 
-          // Roll the score into the ratee's running rating (preserves the
-          // seeded reputation rather than clobbering it).
-          const parties = s.parties.map((p) => {
-            if (p.id !== rateeId && p.id !== driverId) return p;
-            const base = p.ratingAvg ?? stars;
-            const count = p.ratingCount + 1;
-            return {
-              ...p,
-              ratingAvg: Math.round(((base * p.ratingCount + stars) / count) * 10) / 10,
-              ratingCount: count,
-            };
-          });
-
-          const nextTrips = s.trips.map((candidate) =>
-            candidate.id === trip.id && candidate.status !== "COMPLETED"
-              ? { ...candidate, status: "COMPLETED" as const }
-              : candidate,
-          );
-          const allocationMatchIds = new Set(
-            s.matches
-              .filter((candidate) => candidate.loadId === loadId && candidate.status === "CONFIRMED")
-              .map((candidate) => candidate.id),
-          );
-          const allocationTrips = nextTrips.filter((candidate) => allocationMatchIds.has(candidate.matchId));
-          const requiredAllocations = load?.trucksRequired ?? 1;
-          const shipmentComplete =
-            allocationTrips.length >= requiredAllocations &&
-            allocationTrips.every((candidate) => candidate.status === "COMPLETED");
-
+          // Rating is feedback only. The server updates reputation; it must
+          // never mutate a committed shipment, trip or another party locally.
           return {
             ...s,
-            parties,
             ratings: [rating, ...s.ratings],
-            loads: s.loads.map((l) =>
-              l.id === loadId && shipmentComplete && l.status !== "CLOSED"
-                ? { ...l, status: "CLOSED" }
-                : l,
-            ),
-            trips: nextTrips,
             audit: log(
               s.audit,
               "RATING_SUBMITTED",

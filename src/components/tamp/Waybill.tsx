@@ -272,7 +272,7 @@ export function Waybill({ load, matchId }: { load: Load; matchId?: string }) {
                       disabled={selectedStars === null}
                       onClick={() => {
                         if (selectedStars === null) return;
-                        rateLoad(load.id, selectedStars, note.trim(), tags);
+                        rateLoad(load.id, selectedStars, note.trim(), tags, trip?.id);
                       }}
                       className="inline-flex min-h-9 items-center gap-1.5 bg-signal px-4 text-[10px] font-black uppercase tracking-wide text-signal-foreground disabled:cursor-not-allowed disabled:opacity-40"
                     >

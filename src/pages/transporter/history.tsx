@@ -47,7 +47,7 @@ function HistoryPage() {
               disputed={!!openDisputeForTrip(e.trip.id, disputes)}
               myRating={ratingByRater(e.trip.id, me.id, ratings)}
               receivedRating={ratings.find((r) => r.tripId === e.trip.id && r.rateeId === me.id)}
-              onRate={(stars, comment, tags) => rateLoad(e.load.id, stars, comment, tags)}
+              onRate={(stars, comment, tags) => rateLoad(e.load.id, stars, comment, tags, e.trip.id)}
             />
           ))
         )}

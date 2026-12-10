@@ -1,3 +1,4 @@
+import { DriverRatings } from "@/components/tamp/DriverRatings";
 
 import { Link } from "@/lib/nav";
 import { BellRing, Gauge, MapPin, PackageCheck, Star, TrendingUp, Truck } from "lucide-react";
@@ -180,6 +181,7 @@ function DriverDashboard() {
           </div>
         </div>
       </div>
+    <div className="p-4 sm:px-6"><DriverRatings /></div>
     </AppShell>
   );
 }

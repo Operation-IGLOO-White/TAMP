@@ -1,3 +1,4 @@
+import { driverJobState } from "@/lib/driver-jobs";
 import { useReturnLoads } from "@/lib/use-return-loads";
 import { useCharterEngagements } from "@/lib/use-charter-engagements";
 import { displayStatusForLoad } from "@/lib/tamp-selectors";
@@ -400,7 +401,7 @@ function useSidebarCounts(playSound = true): Record<string, number> {
         latestDispatch.set(assignment.tripId, assignment);
       }
     }
-    const activeTrips = trips.filter((trip) => !["COMPLETED", "CANCELLED"].includes(trip.status));
+    const activeTrips = trips.filter((trip) => !["DELIVERED", "COMPLETED", "CANCELLED"].includes(trip.status));
     if (role === "TRANSPORTER") {
       const requestedLoadIds = new Set(matches.filter((match) => match.status === "OFFERED").map((match) => match.loadId));
       const engagementCount = matches.filter((match) => {
@@ -424,15 +425,11 @@ function useSidebarCounts(playSound = true): Record<string, number> {
       };
     }
     if (role === "DRIVER") {
-      const relevantTripIds = new Set(
-        [...latestDispatch.values()]
-          .filter((assignment) => assignment.driverId === me.id && assignment.status === "OFFERED" && activeTrips.some(trip => trip.id === assignment.tripId && trip.status === "SCHEDULED"))
-          .map((assignment) => assignment.tripId),
-      );
-      for (const trip of activeTrips) {
-        if (trip.assignedDriverId === me.id) relevantTripIds.add(trip.id);
-      }
-      return { "/driver": relevantTripIds.size };
+      const visibleJobs = activeTrips.filter(trip => {
+        const match = matches.find(item => item.id === trip.matchId);
+        return driverJobState(trip, loads.find(item => item.id === match?.loadId), match, latestDispatch.get(trip.id), me.id) !== null;
+      });
+      return { "/driver": visibleJobs.length };
     }
     if (role === "FREIGHT_OWNER") {
       const pendingOffers = matches.filter((match) =>
