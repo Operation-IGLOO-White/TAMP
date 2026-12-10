@@ -23,12 +23,25 @@ async function createDispatch(carrier: Account, owner: Account, other: Account) 
     await test.step('Transporter proposes separate shipment prices', async () => {
       await carrier.page.goto('/transporter/engagements#shared-loads');
       await carrier.page.getByRole('button', { name: 'Explore shared loads' }).click();
-      await carrier.page.getByRole('button', { name: 'Prepare shared agreement' }).first().click();
+      await carrier.page.getByRole('button', { name: 'Review shared plan' }).first().click();
+      const review = carrier.page.getByRole('dialog', { name: 'Review shared plan' });
+      await expect(review).toBeVisible();
+      await expect(review.getByText(/Road-validated route ·/)).toBeVisible();
+      await expect(review.getByRole('progressbar', { name: 'Volume at peak' })).toHaveAttribute('value', '40');
+      await review.screenshot({ path: test.info().outputPath('shared-plan-review-desktop.png') });
+      await carrier.page.setViewportSize({ width: 390, height: 844 });
+      await expect(review).toBeVisible();
+      expect(await review.evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy();
+      await review.screenshot({ path: test.info().outputPath('shared-plan-review-mobile.png') });
+      await carrier.page.setViewportSize({ width: 1280, height: 720 });
       await carrier.page.getByLabel(/LD-shared-0.*shipment price/).fill('1200.80');
       await carrier.page.getByLabel(/LD-shared-1.*shipment price/).fill('900.20');
       await carrier.page.getByRole('checkbox', { name: /I propose these separate prices/ }).check();
       await carrier.page.getByRole('button', { name: 'Send for customer approvals' }).click();
       await expect.poll(async () => (await records(carrier.page, 'shared-loads/agreements')).length).toBe(1);
+      const agreement = (await records(carrier.page, 'shared-loads/agreements'))[0];
+      expect(agreement.roadValidated).toBe(true);
+      expect(agreement.routes).toHaveLength(4);
     });
     await test.step('Each customer approves only their own shipment', async () => {
       for (const account of [owner, other]) {
@@ -224,4 +237,39 @@ test('cancel one shipment, revalidate and finish the remaining delivery', async 
     expect(await records(owner.page,'shared-finance')).toHaveLength(0);
     expect(await records(other.page,'shared-finance')).toHaveLength(1);
   } finally {await Promise.all([carrier.context.close(),owner.context.close(),other.context.close(),driver.context.close()]);}
+});
+
+test('road review failure blocks proposals and retry requires consent', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const carrier = await login(browser, 'carrier', true);
+  try {
+    await carrier.page.clock.install();
+    await carrier.page.route('**/api/v1/shared-loads/validate', route => route.fulfill({
+      status: 409, contentType: 'application/json',
+      body: JSON.stringify({ error: { message: 'Road routing is unavailable. Retry before sending a shared proposal.' } }),
+    }));
+    await carrier.page.goto('/transporter/engagements#shared-loads');
+    await carrier.page.getByRole('button', { name: 'Explore shared loads' }).click();
+    await carrier.page.getByRole('button', { name: 'Review shared plan' }).first().click();
+    const review = carrier.page.getByRole('dialog', { name: 'Review shared plan' });
+    await expect(review.getByRole('button', { name: 'Retry road validation' })).toBeVisible();
+    await expect(review.getByRole('button', { name: 'Send for customer approvals' })).toBeDisabled();
+    await expect(review.getByRole('checkbox', { name: /I propose these separate prices/ })).toBeDisabled();
+    expect(await records(carrier.page, 'shared-loads/agreements')).toHaveLength(0);
+    await carrier.page.unroute('**/api/v1/shared-loads/validate');
+    await review.getByRole('button', { name: 'Retry road validation' }).click();
+    await expect(review.getByText(/Road-validated route ·/)).toBeVisible();
+    await expect(review.getByRole('checkbox', { name: /I propose these separate prices/ })).not.toBeChecked();
+    await expect(review.getByRole('button', { name: 'Send for customer approvals' })).toBeDisabled();
+    await review.getByLabel(/LD-shared-0.*shipment price/).fill('1200.80');
+    await review.getByLabel(/LD-shared-1.*shipment price/).fill('900.20');
+    await review.getByRole('checkbox', { name: /I propose these separate prices/ }).check();
+    await expect(review.getByRole('button', { name: 'Send for customer approvals' })).toBeEnabled();
+    await carrier.page.clock.fastForward(601_000);
+    await expect(review.getByText(/This road review expired/)).toBeVisible();
+    await expect(review.getByRole('checkbox', { name: /I propose these separate prices/ })).not.toBeChecked();
+    await expect(review.getByRole('button', { name: 'Send for customer approvals' })).toBeDisabled();
+  } finally {
+    await carrier.context.close();
+  }
 });
