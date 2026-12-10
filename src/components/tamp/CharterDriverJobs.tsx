@@ -192,7 +192,7 @@ function CharterJobLeg({ leg, title, canAdvance, blocked, startsAt, busy, mapOpe
     </p>}
     {canAdvance && !blocked && next && !(startsAt && stage === "SCHEDULED") && <div className="grid gap-2">
       {target && !mapOpen && <button type="button" className={button} onClick={() => onMap(true)}>Show route to next checkpoint</button>}
-      {target && mapOpen && <CharterLegMap key={`${target.lat}:${target.lng}`} target={target} onClose={() => onMap(false)} />}
+      {target && mapOpen && <CharterLegMap navigationEnabled={["TO_PICKUP", "AT_PICKUP", "ON_ROUTE"].includes(stage)} key={`${target.lat}:${target.lng}`} target={target} onClose={() => onMap(false)} />}
       <button type="button" className={primary} disabled={busy} onClick={() => onAdvance(next.action)}>{next.label}</button>
     </div>}
   </section>;

@@ -37,7 +37,8 @@ function navigationUrl(
 /**
  * Opens the installed navigation app where the OS supports it and falls back
  * to the provider's mobile website. TAMP tracking remains in the original PWA
- * window so returning to it does not interrupt the active trip.
+ * window. The active trip remains saved, but the browser may pause GPS while
+ * another app is in the foreground.
  */
 export function openExternalNavigation(
   provider: NavigationProvider,

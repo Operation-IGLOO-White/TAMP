@@ -16,12 +16,14 @@ export interface PodResult {
 export function PodCapture({
   route,
   kind = "delivery",
+  busy = false,
   onConfirm,
   onCancel,
 }: {
   route: string;
   kind?: "pickup" | "delivery";
-  onConfirm: (pod: PodResult) => void;
+  busy?: boolean;
+  onConfirm: (pod: PodResult) => void | Promise<unknown>;
   onCancel: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -67,6 +69,7 @@ export function PodCapture({
   };
 
   const confirm = () => {
+    if (busy) return;
     if (!name.trim()) {
       setError(kind === "pickup" ? "Enter the pickup contact's name." : "Enter the name of who received the delivery.");
       return;
@@ -93,7 +96,7 @@ export function PodCapture({
             <div className="text-sm font-bold uppercase">Proof of {kind}</div>
             <div className="truncate text-[11px] text-muted-foreground">{route}</div>
           </div>
-          <button onClick={onCancel} aria-label="Close" className="rounded-md p-1.5 text-muted-foreground hover:bg-steel/50 hover:text-foreground">
+          <button disabled={busy} onClick={onCancel} aria-label="Close" className="rounded-md p-1.5 text-muted-foreground hover:bg-steel/50 hover:text-foreground">
             <X className="size-5" />
           </button>
         </div>
@@ -193,9 +196,11 @@ export function PodCapture({
         <div className="border-t border-border p-4">
           <button
             onClick={confirm}
-            className="w-full rounded-lg bg-signal py-3 text-sm font-black uppercase tracking-widest text-signal-foreground hover:brightness-105"
+            disabled={busy || uploadingPhoto}
+            aria-busy={busy}
+            className="w-full rounded-lg bg-signal py-3 text-sm font-black uppercase tracking-widest text-signal-foreground hover:brightness-105 disabled:cursor-wait disabled:opacity-50"
           >
-            Confirm {kind}
+            {busy ? "Saving…" : `Confirm ${kind}`}
           </button>
         </div>
       </div>

@@ -42,6 +42,7 @@ export interface DomainSnapshot {
   dispatches: DispatchAssignment[];
 }
 export interface RouteResult {
+  maneuvers?: { instruction: string; beginShapeIndex: number; endShapeIndex: number; type: number }[];
   geometry: {
     type: "LineString";
     coordinates: [number, number][];

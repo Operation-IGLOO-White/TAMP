@@ -14,6 +14,11 @@ export function useLiveTripPosition(tripId: string) {
     let socket: WebSocket | null = null;
     let reconnect: number | undefined;
     let keepalive: number | undefined;
+    setPosition(null);
+    const receive = (value: VehiclePosition) => {
+      if (!active || value.tripId !== tripId) return;
+      setPosition(previous => !previous || Date.parse(value.recordedAt) >= Date.parse(previous.recordedAt) ? value : previous);
+    };
 
     const connect = () => {
       if (!active) return;
@@ -25,7 +30,7 @@ export function useLiveTripPosition(tripId: string) {
             position?: VehiclePosition;
           };
           if (active && message.type === "position" && message.position)
-            setPosition(message.position);
+            receive(message.position);
         } catch {
           // Ignore malformed messages and keep the stream connected.
         }
@@ -43,7 +48,7 @@ export function useLiveTripPosition(tripId: string) {
     };
 
     latestPosition(tripId)
-      .then((value) => active && value && setPosition(value))
+      .then((value) => value && receive(value))
       .catch(() => {});
     connect();
     return () => {
@@ -60,6 +65,8 @@ export function useLiveTripPosition(tripId: string) {
 export type LocationSharingState =
   "idle" | "requesting" | "sharing" | "denied" | "unavailable" | "offline" | "error";
 
+export type DriverPosition = Pick<VehiclePosition, "lat" | "lng" | "accuracyM" | "speedKph" | "heading" | "recordedAt">;
+
 const GPS_PREFERENCE = "tamp:driver-gps-enabled";
 
 export function useDriverLocationSharing(tripIds: string[]) {
@@ -68,7 +75,7 @@ export function useDriverLocationSharing(tripIds: string[]) {
   const [error, setError] = useState("");
   const [lastSentAt, setLastSentAt] = useState<string | null>(null);
   const [accuracyM, setAccuracyM] = useState<number | null>(null);
-  const [position, setPosition] = useState<{ lat: number; lng: number } | null>(null);
+  const [position, setPosition] = useState<DriverPosition | null>(null);
   const lastSent = useRef(0);
   const stableIds = tripIds.slice().sort().join("|");
 
@@ -107,11 +114,14 @@ export function useDriverLocationSharing(tripIds: string[]) {
     setError("");
     const options: PositionOptions = {
       enableHighAccuracy: true,
-      maximumAge: 5_000,
+      maximumAge: 1_000,
       timeout: 20_000,
     };
     const report = (fix: GeolocationPosition) => {
-      setPosition({ lat: fix.coords.latitude, lng: fix.coords.longitude });
+      setPosition({ lat: fix.coords.latitude, lng: fix.coords.longitude,
+        accuracyM: fix.coords.accuracy, speedKph: fix.coords.speed == null ? null : fix.coords.speed * 3.6,
+        heading: fix.coords.heading, recordedAt: new Date(fix.timestamp).toISOString() });
+      setAccuracyM(fix.coords.accuracy);
       const current = Date.now();
       if (current - lastSent.current < 8_000) return;
       lastSent.current = current;
@@ -155,6 +165,11 @@ export function useDriverLocationSharing(tripIds: string[]) {
         );
       }
     };
+    const refreshOnReturn = () => {
+      if (document.visibilityState === "visible") navigator.geolocation.getCurrentPosition(report, failed, options);
+    };
+    document.addEventListener("visibilitychange", refreshOnReturn);
+    window.addEventListener("online", refreshOnReturn);
     const watchId = navigator.geolocation.watchPosition(report, failed, options);
     // Some devices do not emit watch updates while stationary. Requesting a
     // fresh fix provides a heartbeat without fabricating a GPS timestamp.
@@ -165,6 +180,8 @@ export function useDriverLocationSharing(tripIds: string[]) {
     return () => {
       navigator.geolocation.clearWatch(watchId);
       window.clearInterval(heartbeat);
+      document.removeEventListener("visibilitychange", refreshOnReturn);
+      window.removeEventListener("online", refreshOnReturn);
     };
   }, [enabled, stableIds]);
 

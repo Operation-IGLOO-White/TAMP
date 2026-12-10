@@ -9,7 +9,7 @@ import type { Place } from "@/types/domain";
 
 const button = "min-h-11 rounded-lg border border-border px-3 py-2 text-sm font-semibold";
 
-export function CharterLegMap({ target, onClose }: { target: Place; onClose: () => void }) {
+export function CharterLegMap({ target, onClose, navigationEnabled = false }: { target: Place; onClose: () => void; navigationEnabled?: boolean }) {
   const element = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<LeafletMap | null>(null);
   const [position, setPosition] = useState<NavigationPoint | null>(null);
@@ -107,8 +107,8 @@ export function CharterLegMap({ target, onClose }: { target: Place; onClose: () 
     </div>
     <div className="flex flex-wrap gap-2">
       <button type="button" className={button} disabled={locating} onClick={() => { setLocating(true); setRequest(request + 1); }}>Refresh location</button>
-      <button type="button" className={button} onClick={() => openExternalNavigation("google", target, position)}>Google Maps</button>
-      <button type="button" className={button} onClick={() => openExternalNavigation("waze", target)}>Waze</button>
+      <button type="button" className={button} disabled={!navigationEnabled} onClick={() => navigationEnabled && openExternalNavigation("google", target, position)}>Google Maps</button>
+      <button type="button" className={button} disabled={!navigationEnabled} onClick={() => navigationEnabled && openExternalNavigation("waze", target)}>Waze</button>
     </div>
   </section>;
 }

@@ -426,7 +426,7 @@ function useSidebarCounts(playSound = true): Record<string, number> {
     if (role === "DRIVER") {
       const relevantTripIds = new Set(
         [...latestDispatch.values()]
-          .filter((assignment) => assignment.driverId === me.id && assignment.status === "OFFERED")
+          .filter((assignment) => assignment.driverId === me.id && assignment.status === "OFFERED" && activeTrips.some(trip => trip.id === assignment.tripId && trip.status === "SCHEDULED"))
           .map((assignment) => assignment.tripId),
       );
       for (const trip of activeTrips) {

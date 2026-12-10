@@ -1,3 +1,4 @@
+import { hasStartedNavigation } from "@/lib/navigation";
 import { UpcomingConfirmedWaybills, UpcomingReturnJobs } from "@/components/tamp/UpcomingReturnJobs";
 import { SharedDriverJobs } from "@/components/tamp/SharedJourneyViews";
 import {
@@ -97,6 +98,7 @@ function DriverJobs() {
     dispatches,
     ratings,
     advanceTrip,
+    refreshDomain,
     updateDispatch,
   } = useTamp();
 
@@ -107,6 +109,9 @@ function DriverJobs() {
   const [mapJob, setMapJob] = useState<Job | null>(null);
   const [mapNav, setMapNav] = useState(false);
   const [podJob, setPodJob] = useState<Job | null>(null);
+  const [tripBusy, setTripBusy] = useState<string | null>(null);
+  const tripActionLock = useRef<{ id: string; status: string } | null>(null);
+  const dispatchLock = useRef(false);
   const [dispatchBusy, setDispatchBusy] = useState<string | null>(null);
   const [declineTripId, setDeclineTripId] = useState<string | null>(null);
   const [declineReason, setDeclineReason] = useState("");
@@ -120,19 +125,59 @@ function DriverJobs() {
 
   // Advance the trip a step. Starting it (from scheduled) also activates the
   // in-app destination navigation; delivering first captures proof of delivery.
-  const advance = (job: Job) => {
+  const runTripAction = async (job: Job, proof?: Parameters<typeof advanceTrip>[1]) => {
+    if (tripActionLock.current || !NEXT_STEP[job.trip.status]) return false;
+    tripActionLock.current = { id: job.trip.id, status: job.trip.status };
+    setTripBusy(job.trip.id);
+    const saved = await advanceTrip(job.load.id, proof, job.trip.id);
+    if (!saved) {
+      tripActionLock.current = null;
+      setTripBusy(null);
+    }
+    // Successful commands stay locked until the new status actually renders.
+    return saved;
+  };
+  const advance = async (job: Job) => {
+    if (tripActionLock.current) return;
     if (job.trip.status === "AT_PICKUP" || job.trip.status === "AT_DROPOFF") {
       setPodJob(job);
       return;
     }
-    void advanceTrip(job.load.id, undefined, job.trip.id);
-    if (job.trip.status === "SCHEDULED") {
-      // Starting a trip also starts precise location sharing so navigation can
-      // route from the driver's real position to the pickup.
+    const saved = await runTripAction(job);
+    if (saved && job.trip.status === "SCHEDULED") {
       locationSharing.start();
       openMap(job, true);
     }
   };
+
+  useEffect(() => {
+    const pending = tripActionLock.current;
+    if (pending && trips.find(trip => trip.id === pending.id)?.status !== pending.status) {
+      tripActionLock.current = null;
+      setTripBusy(null);
+      setPodJob(null);
+    }
+    if (podJob && trips.find(trip => trip.id === podJob.trip.id)?.status !== podJob.trip.status) {
+      setPodJob(null);
+    }
+    if (mapJob && (!trips.some(trip => trip.id === mapJob.trip.id) ||
+        trips.some(trip => trip.id === mapJob.trip.id && trip.status === "CANCELLED"))) {
+      setMapJob(null);
+      setPodJob(null);
+    }
+  }, [trips, mapJob, podJob]);
+
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState === "visible") void refreshDomain(); };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
+    };
+  }, [refreshDomain]);
 
   const latestDispatchByTrip = useMemo(() => {
     const latest = new Map<string, (typeof dispatches)[number]>();
@@ -149,13 +194,13 @@ function DriverJobs() {
       trips
         .filter((trip) => {
           const assignment = latestDispatchByTrip.get(trip.id);
-          return assignment?.driverId === me.id && assignment.status === "OFFERED";
+          return trip.status === "SCHEDULED" && assignment?.driverId === me.id && assignment.status === "OFFERED";
         })
         .map((trip) => {
           const match = matches.find((item) => item.id === trip.matchId);
           const load = loads.find((item) => item.id === match?.loadId);
           const truck = trucks.find((item) => item.id === match?.truckPostingId);
-          return load && truck ? { trip, load, truck } : null;
+          return load && truck && load.status !== "CANCELLED" && match?.status === "CONFIRMED" ? { trip, load, truck } : null;
         })
         .filter((item): item is NonNullable<typeof item> => item !== null),
     [latestDispatchByTrip, loads, matches, me.id, trips, trucks],
@@ -165,6 +210,7 @@ function DriverJobs() {
     () =>
       trips
         .filter((trip) => {
+          if (trip.status === "CANCELLED") return false;
           if (me.role !== "DRIVER") return true;
           const assignment = latestDispatchByTrip.get(trip.id);
           return (
@@ -178,7 +224,7 @@ function DriverJobs() {
           const truck = trucks.find((t) => t.id === match?.truckPostingId);
           if (!truck) return null;
           const load = loads.find((l) => l.id === match?.loadId);
-          if (!load) return null;
+          if (!load || load.status === "CANCELLED") return null;
           const owner = parties.find((p) => p.id === load.ownerId);
           return { trip, load, truck, owner } satisfies Job;
         })
@@ -212,12 +258,15 @@ function DriverJobs() {
     action: "ACCEPT" | "DECLINE",
     note?: string,
   ) => {
+    if (dispatchLock.current) return;
+    dispatchLock.current = true;
     setDispatchBusy(tripId);
     const dispatchId = latestDispatchByTrip.get(tripId)?.id;
     const saved = await updateDispatch(tripId, action, {
       ...(dispatchId ? { dispatchId } : {}),
       ...(note ? { note } : {}),
     });
+    dispatchLock.current = false;
     setDispatchBusy(null);
     if (saved && action === "DECLINE") {
       setDeclineTripId(null);
@@ -262,7 +311,7 @@ function DriverJobs() {
       leftForExternalNavigation.current = false;
       if (!provider) return;
       toast.success(`Back in TAMP from ${provider === "waze" ? "Waze" : "Google Maps"}`, {
-        description: "Your active trip and TAMP location sharing are still running.",
+        description: "Your trip is still active. TAMP location sharing resumes while this app is visible.",
       });
     };
     document.addEventListener("visibilitychange", handleReturn);
@@ -518,7 +567,8 @@ function DriverJobs() {
                 disputed={incidents.some(
                   (item) => item.tripId === selected.trip.id && item.status === "OPEN",
                 )}
-                onAdvance={() => advance(selected)}
+                busy={tripBusy === selected.trip.id}
+                onAdvance={() => void advance(selected)}
                 onFlag={() => setIncidentLoadId(selected.load.id)}
                 onFullscreen={() => openMap(selected, true)}
               />
@@ -543,7 +593,7 @@ function DriverJobs() {
       />
 
       {/* Fullscreen route map / in-app navigation (mobile + "expand" + Start trip). */}
-      {mapJob &&
+      {mapJob && jobs.some(job => job.trip.id === mapJob.trip.id) &&
         (() => {
           // Follow the live trip so navigation updates as the trip advances.
           const live = jobs.find((j) => j.trip.id === mapJob.trip.id) ?? mapJob;
@@ -555,11 +605,10 @@ function DriverJobs() {
           const externalDestination = { lat: navDestination.lat, lng: navDestination.lng };
           return (
             <div
-              className="fixed inset-0 z-50 flex flex-col bg-black/60 p-0 sm:p-6"
+              className="fixed inset-0 z-[900] flex h-[100dvh] flex-col bg-black/60 p-0 sm:p-6"
               role="dialog"
               aria-modal="true"
               aria-label={mapNav ? "Driver navigation" : "Trip route map"}
-              onClick={() => setMapJob(null)}
             >
               <div
                 className="mx-auto flex h-full w-full max-w-4xl flex-col overflow-hidden border-border bg-graphite shadow-2xl sm:rounded-2xl sm:border"
@@ -577,7 +626,7 @@ function DriverJobs() {
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
-                    {mapNav && (
+                    {mapNav && hasStartedNavigation(live.trip.status) && (
                       <>
                         <button type="button" onClick={() => openExternalNavigation("waze", externalDestination, locationSharing.position)} className="rounded-lg border border-border px-2.5 py-1.5 text-[10px] font-bold uppercase text-foreground hover:border-signal">
                           Waze
@@ -588,6 +637,7 @@ function DriverJobs() {
                       </>
                     )}
                     <button
+                      type="button"
                       onClick={() => setMapJob(null)}
                       aria-label="Close map"
                       className="rounded-md p-1.5 text-muted-foreground hover:bg-steel/50 hover:text-foreground"
@@ -598,7 +648,7 @@ function DriverJobs() {
                 </div>
                 <div className="relative min-h-0 flex-1 overflow-hidden">
                   {mapNav ? (
-                    <NavMap load={live.load} trip={live.trip} className="absolute inset-0" />
+                    <NavMap load={live.load} trip={live.trip} localPosition={locationSharing.position} className="absolute inset-0" />
                   ) : (
                     <TripRouteMap load={live.load} trip={live.trip} className="absolute inset-0" />
                   )}
@@ -607,7 +657,8 @@ function DriverJobs() {
                     disputed={incidents.some(
                       (item) => item.tripId === live.trip.id && item.status === "OPEN",
                     )}
-                    onAdvance={() => advance(live)}
+                    busy={tripBusy === live.trip.id}
+                    onAdvance={() => void advance(live)}
                     onFlag={() => setIncidentLoadId(live.load.id)}
                   />
                 </div>
@@ -626,20 +677,15 @@ function DriverJobs() {
           }
           kind={podJob.trip.status === "AT_PICKUP" ? "pickup" : "delivery"}
           onCancel={() => setPodJob(null)}
-          onConfirm={(pod) => {
-            // POD + delivery are one authoritative, atomic server command.
-            void advanceTrip(
-              podJob.load.id,
-              {
-                recipientName: pod.recipientName,
-                signature: pod.signature,
-                photoName: pod.photoName,
-                photoUrl: pod.photoUrl,
-                note: pod.note,
-              },
-              podJob.trip.id,
-            );
-            setPodJob(null);
+          busy={tripBusy === podJob.trip.id}
+          onConfirm={async (pod) => {
+            await runTripAction(podJob, {
+              recipientName: pod.recipientName,
+              signature: pod.signature,
+              photoName: pod.photoName,
+              photoUrl: pod.photoUrl,
+              note: pod.note,
+            });
           }}
         />
       )}
@@ -674,16 +720,19 @@ function DriverJobs() {
 function MobileTripControls({
   job,
   disputed,
+  busy,
   onAdvance,
   onFlag,
 }: {
   job: Job;
   disputed: boolean;
+  busy: boolean;
   onAdvance: () => void;
   onFlag: () => void;
 }) {
   const { trip, load } = job;
   const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => { setCollapsed(false); }, [trip.status]);
   const meta = statusMeta(trip.status);
   const stop = load.stops?.[trip.currentStopIndex ?? 0];
   const followingStop = load.stops?.[(trip.currentStopIndex ?? 0) + 1];
@@ -726,10 +775,11 @@ function MobileTripControls({
 
   return (
     <div className="absolute inset-x-0 bottom-0 z-[500] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5 sm:pb-5">
-      <div className="mx-auto max-w-xl overflow-hidden rounded-[1.75rem] border border-border bg-background/98 shadow-2xl backdrop-blur-xl">
+      <div className="mx-auto max-h-[70dvh] max-w-xl overflow-y-auto overscroll-contain rounded-[1.75rem] border border-border bg-background/98 shadow-2xl backdrop-blur-xl">
         <button
           type="button"
           onClick={() => setCollapsed(true)}
+          disabled={busy}
           aria-label="Hide trip controls and show more map"
           className="mx-auto flex min-h-8 w-full items-center justify-center text-muted-foreground"
         >
@@ -785,9 +835,11 @@ function MobileTripControls({
             <button
               type="button"
               onClick={onAdvance}
-              className="mt-4 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-signal px-4 text-sm font-black uppercase tracking-wide text-signal-foreground shadow-lg active:scale-[0.99]"
+              disabled={busy}
+              aria-busy={busy}
+              className="mt-4 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-signal px-4 text-sm font-black uppercase tracking-wide text-signal-foreground shadow-lg active:scale-[0.99] disabled:cursor-wait disabled:opacity-50"
             >
-              {nextStep} <ChevronRight className="size-5" />
+              {busy ? "Updating…" : nextStep} <ChevronRight className="size-5" />
             </button>
           )}
 
@@ -914,6 +966,7 @@ function TrackingPanel({
   job,
   rating,
   disputed,
+  busy,
   onAdvance,
   onFlag,
   onFullscreen,
@@ -921,6 +974,7 @@ function TrackingPanel({
   job: Job;
   rating: Rating | undefined;
   disputed: boolean;
+  busy: boolean;
   onAdvance: () => void;
   onFlag: () => void;
   onFullscreen: () => void;
@@ -1123,9 +1177,11 @@ function TrackingPanel({
           {nextStep && (
             <button
               onClick={onAdvance}
-              className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-signal py-2.5 text-xs font-black uppercase tracking-widest text-signal-foreground hover:brightness-105"
+              disabled={busy}
+              aria-busy={busy}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-signal py-2.5 text-xs font-black uppercase tracking-widest text-signal-foreground hover:brightness-105 disabled:cursor-wait disabled:opacity-50"
             >
-              {nextStep} <ChevronRight className="size-4" />
+              {busy ? "Updating…" : nextStep} <ChevronRight className="size-4" />
             </button>
           )}
           {!disputed ? (

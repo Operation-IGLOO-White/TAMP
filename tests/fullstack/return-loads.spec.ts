@@ -142,6 +142,145 @@ test.describe("return-load lifecycle with the real backend", () => {
       await expect(driver.page.getByRole("button", { name: "Delivered", exact: true }).first()).toBeVisible();
     } finally { await Promise.all([carrier.context.close(), owner.context.close(), driver.context.close()]); }
   });
+  test("mobile driver hides a cancelled offer after returning to the PWA", async ({ browser }) => {
+    fixture("offered");
+    const driver = await login(browser, "driver");
+    const owner = await login(browser, "owner");
+    try {
+      await driver.page.setViewportSize({ width: 390, height: 844 });
+      await driver.page.goto("/driver");
+      await expect(driver.page.getByText("New job assignment", { exact: true })).toBeVisible();
+      const response = await owner.page.request.post("/api/trpc/commands.cancelTrip?batch=1", {
+        headers: { "X-TAMP-Request": "1" },
+        data: { "0": { json: { loadId: "LD-parent", truckId: "TR-test", reason: "Schedule changed" } } },
+      });
+      expect(response.ok(), await response.text()).toBeTruthy();
+      fixture("stale-offer"); // Also cover old records whose dispatch offer was never cancelled.
+      await driver.page.bringToFront();
+      await driver.page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await expect(driver.page.getByText("New job assignment", { exact: true })).toHaveCount(0);
+      await expect(driver.page.getByRole("button", { name: "Accept job", exact: true })).toHaveCount(0);
+    } finally { await Promise.all([driver.context.close(), owner.context.close()]); }
+  });
+
+  test("mobile navigation keeps controls visible and locks slow delivery actions", async ({ browser }) => {
+    const driver = await login(browser, "driver");
+    let release: () => void = () => {};
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    let commands = 0;
+    try {
+      await driver.page.setViewportSize({ width: 390, height: 844 });
+      await driver.page.goto("/driver?navigate=1");
+      const navigation = driver.page.getByRole("dialog", { name: "Driver navigation", exact: true });
+      await expect(navigation).toBeVisible();
+      await expect(navigation).toHaveCSS("z-index", "900");
+      await driver.page.route("**/api/trpc/commands.advanceTrip*", async route => {
+        commands++;
+        await gate;
+        await route.continue();
+      });
+      await navigation.getByRole("button", { name: "Delivered", exact: true }).click();
+      await driver.page.getByPlaceholder("Full name of recipient").fill("Mobile Recipient");
+      await driver.page.getByRole("button", { name: "Confirm delivery", exact: true }).click();
+      const saving = driver.page.getByRole("button", { name: "Saving…", exact: true });
+      await expect(saving).toBeDisabled();
+      await expect(saving).toHaveAttribute("aria-busy", "true");
+      await expect(navigation.getByRole("button", { name: "Updating…", exact: true })).toBeDisabled();
+      await saving.dispatchEvent("click");
+      await expect.poll(() => commands).toBe(1);
+      release();
+      await expect(saving).toHaveCount(0);
+      await expect(navigation).toBeVisible();
+      await expect(navigation.getByText("Completed", { exact: true })).toBeVisible();
+      expect(commands).toBe(1);
+      await navigation.getByRole("button", { name: "Close map", exact: true }).click();
+      await expect(navigation).toHaveCount(0);
+    } finally { release(); await driver.context.close(); }
+  });
+
+  test("mobile navigation locks Loaded and In transit until each update renders", async ({ browser }) => {
+    fixture("at-pickup");
+    const driver = await login(browser, "driver");
+    let release: () => void = () => {};
+    let gate = new Promise<void>(resolve => { release = resolve; });
+    let commands = 0;
+    try {
+      await driver.page.setViewportSize({ width: 390, height: 844 });
+      await driver.page.goto("/driver?navigate=1");
+      const navigation = driver.page.getByRole("dialog", { name: "Driver navigation", exact: true });
+      await expect(navigation).toBeVisible();
+      await driver.page.route("**/api/trpc/commands.advanceTrip*", async route => {
+        commands++;
+        await gate;
+        await route.continue();
+      });
+      await navigation.getByRole("button", { name: "Loaded", exact: true }).click();
+      await driver.page.getByPlaceholder("Full name of pickup contact").fill("Mobile Pickup Contact");
+      await driver.page.getByRole("button", { name: "Confirm pickup", exact: true }).click();
+      await expect(driver.page.getByRole("button", { name: "Saving…", exact: true })).toBeDisabled();
+      await expect(navigation.getByRole("button", { name: "Updating…", exact: true })).toBeDisabled();
+      release();
+      const inTransit = navigation.getByRole("button", { name: "In transit", exact: true });
+      await expect(inTransit).toBeEnabled();
+      gate = new Promise<void>(resolve => { release = resolve; });
+      await inTransit.click();
+      const updating = navigation.getByRole("button", { name: "Updating…", exact: true });
+      await expect(updating).toBeDisabled();
+      await updating.dispatchEvent("click");
+      await expect.poll(() => commands).toBe(2);
+      release();
+      await expect(navigation.getByRole("button", { name: "Arrived at drop-off", exact: true })).toBeEnabled();
+      await expect(navigation).toBeVisible();
+      expect(commands).toBe(2);
+    } finally { release(); await driver.context.close(); }
+  });
+
+  test("navigation uses local GPS without routing on every fix and speaks real turns only after start", async ({ browser }) => {
+    fixture("scheduled");
+    const driver = await login(browser, "driver");
+    let routes = 0;
+    try {
+      await driver.page.setViewportSize({ width: 390, height: 844 });
+      await driver.context.setGeolocation({ latitude: -25.7499, longitude: 28.2293, accuracy: 10 });
+      await driver.page.addInitScript(() => {
+        const target = window as Window & { tampTestSpoken: string[] };
+        target.tampTestSpoken = [];
+        Object.defineProperty(window, "speechSynthesis", { configurable: true, value: {
+          speak: (utterance: SpeechSynthesisUtterance) => target.tampTestSpoken.push(utterance.text),
+          cancel: () => {},
+        } });
+      });
+      await driver.page.route("**/api/trpc/routes.compute*", async route => {
+        const input = JSON.parse(new URL(route.request().url()).searchParams.get("input") ?? "{}")["0"]?.json;
+        // Ignore the independent shipment overview map; count only device-origin navigation calls.
+        if (input?.origin?.lat < -25.7493 && input.origin.lat > -25.7505) routes++;
+        await route.fulfill({ contentType: "application/json", body: JSON.stringify([{ result: { data: { json: {
+          provider: "valhalla", geometry: { type: "LineString", coordinates: [[28.2293, -25.7499], [28.2293, -25.7489], [28.2293, -25.7479]] },
+          distanceKm: 0.222, durationMin: 1, routeToken: "navigation-test", expiresAt: "2030-01-01T00:00:00Z",
+          maneuvers: [{ instruction: "Turn right onto Test Road", beginShapeIndex: 1, endShapeIndex: 2, type: 10 }],
+        } } } }]) });
+      });
+      await driver.page.goto("/driver?navigate=1");
+      const navigation = driver.page.getByRole("dialog", { name: "Driver navigation", exact: true });
+      await expect(navigation).toBeVisible();
+      await expect(navigation.getByRole("button", { name: "Waze", exact: true })).toHaveCount(0);
+      await expect(navigation.getByRole("button", { name: "Google", exact: true })).toHaveCount(0);
+      await expect(navigation.getByRole("button", { name: "Enable voice directions", exact: true })).toBeDisabled();
+      expect(routes).toBe(0);
+      await navigation.getByRole("button", { name: "Start trip", exact: true }).click();
+      await expect(navigation.getByRole("button", { name: "Waze", exact: true })).toBeVisible();
+      await expect(navigation.getByRole("button", { name: "Google", exact: true })).toBeVisible();
+      await expect(navigation.getByText(/Turn right onto Test Road/)).toBeVisible();
+      await navigation.getByRole("button", { name: "Enable voice directions", exact: true }).click();
+      await expect.poll(() => driver.page.evaluate(() => (window as Window & { tampTestSpoken: string[] }).tampTestSpoken.some(text => text.includes("Test Road")))).toBe(true);
+      await driver.context.setGeolocation({ latitude: -25.7497, longitude: 28.2293, accuracy: 10 });
+      await driver.context.setGeolocation({ latitude: -25.7495, longitude: 28.2293, accuracy: 10 });
+      await expect(navigation.getByText(/Turn right onto Test Road/)).toBeVisible();
+      expect(routes).toBe(1);
+      expect(await driver.page.evaluate(() => (window as Window & { tampTestSpoken: string[] }).tampTestSpoken.filter(text => text.includes("Test Road")).length)).toBe(1);
+    } finally { await driver.context.close(); }
+  });
+
   test("request, approve, dispatch and deliver an independent return trip", async ({ browser }) => {
     const carrier = await login(browser, "carrier");
     const owner = await login(browser, "owner");

@@ -217,7 +217,7 @@ interface Store extends State {
   rejectMatch: (loadId: string, truckId: string) => void;
   confirmMatch: (loadId: string, truckId: string | undefined, proof: OfferProof) => Promise<void>;
   declineMatch: (loadId: string, truckId: string) => Promise<void>;
-  advanceTrip: (loadId: string, proof?: PodInput, tripId?: string) => Promise<void>;
+  advanceTrip: (loadId: string, proof?: PodInput, tripId?: string) => Promise<boolean>;
   reportIncident: (
     loadId: string,
     kind: OperationalIncidentKind,
@@ -1315,11 +1315,15 @@ export function TampProvider({ children }: { children: ReactNode }) {
         try {
           await flushPending();
           await advanceTripCmd(loadId, proof, tripId);
+          // A poll started before the command may still contain the old status.
+          // Wait for it, then fetch an authoritative post-command snapshot.
+          if (hydratePromise.current) await hydratePromise.current;
+          await hydrateDomain();
+          return true;
         } catch (err) {
           reportSaveError(err);
-          return;
+          return false;
         }
-        await hydrateDomain();
       },
 
       reportIncident: async (loadId, kind, description, delayMinutes) => {

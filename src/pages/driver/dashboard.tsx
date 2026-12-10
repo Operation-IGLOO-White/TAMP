@@ -20,7 +20,7 @@ function DriverDashboard() {
       const match = matches.find((m) => m.id === trip.matchId);
       const truck = trucks.find((t) => t.id === match?.truckPostingId);
       const load = loads.find((l) => l.id === match?.loadId);
-      return truck && load ? { trip, truck, load } : null;
+      return truck && load && trip.status !== "CANCELLED" && load.status !== "CANCELLED" ? { trip, truck, load } : null;
     })
     .filter((j): j is NonNullable<typeof j> => j !== null);
 
@@ -36,7 +36,7 @@ function DriverDashboard() {
   const onTimePct = done.length ? Math.round((onTime / done.length) * 100) : null;
 
   const pendingAssignments = dispatches.filter(
-    (assignment) => assignment.driverId === me.id && assignment.status === "OFFERED",
+    (assignment) => assignment.driverId === me.id && assignment.status === "OFFERED" && trips.some(trip => trip.id === assignment.tripId && trip.status === "SCHEDULED"),
   ).length;
 
   const rideRatings = jobs

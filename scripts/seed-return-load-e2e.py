@@ -28,6 +28,11 @@ if len(sys.argv) > 1 and sys.argv[1] == "delay":
         put(db, "trips", {**parent.data, "operationalStatus": "DELAYED"})
         reconcile(db)
     db_call(delay)
+elif len(sys.argv) > 1 and sys.argv[1] == "stale-offer":
+    def stale_offer(db):
+        assignment = needed(db, "dispatches", "DS-return-parent").data
+        put(db, "dispatches", {**assignment, "status": "OFFERED"})
+    db_call(stale_offer)
 elif len(sys.argv) > 1 and sys.argv[1] in {"publish-return", "unpublish-return"}:
     def publish(db):
         load = needed(db, "loads", "LD-return").data
@@ -55,12 +60,20 @@ else:
         load = needed(db,"loads","LD-parent").data
         put(db,"trips",{**parent,"status":"AT_DROPOFF","currentStopIndex":1,"assignedDriverId":users["driver"]["id"],"geofences":{"DESTINATION":{"inside":True}},"events":[{"status":"AT_DROPOFF","at":iso(),"byUserId":users["driver"]["id"]}]})
         put(db,"dispatches",{"id":"DS-return-parent","tripId":"TP-parent","loadId":"LD-parent","truckId":"TR-test","carrierId":users["carrier"]["id"],"driverId":users["driver"]["id"],"status":"ACCEPTED","offeredAt":iso(),"respondedAt":iso(),"timeline":[]}, users["carrier"]["id"])
-        if len(sys.argv) > 1 and sys.argv[1] == "scheduled":
+        if len(sys.argv) > 1 and sys.argv[1] in {"scheduled", "offered"}:
             parent = needed(db, "trips", "TP-parent").data
-            put(db, "trips", {**parent, "status": "SCHEDULED", "progressPct": 0, "events": [{"status": "SCHEDULED", "at": iso(), "byUserId": users["carrier"]["id"]}]})
+            put(db, "trips", {**parent, "status": "SCHEDULED", "currentStopIndex": 0, "progressPct": 0, "events": [{"status": "SCHEDULED", "at": iso(), "byUserId": users["carrier"]["id"]}]})
             truck = needed(db, "trucks", "TR-test").data
             put(db, "trucks", {**truck, "status": "RESERVED", "currentLocation": {"lat": -33.9249, "lng": 18.4241, "label": "Cape Town", "province": "WC"}})
-        p=load["destination"]
+        if len(sys.argv) > 1 and sys.argv[1] == "offered":
+            assignment = needed(db, "dispatches", "DS-return-parent").data
+            put(db, "dispatches", {**assignment, "status": "OFFERED"})
+        if len(sys.argv) > 1 and sys.argv[1] == "at-pickup":
+            parent = needed(db, "trips", "TP-parent").data
+            put(db, "trips", {**parent, "status": "AT_PICKUP", "currentStopIndex": 0,
+                "geofences": {"PICKUP": {"inside": True}},
+                "events": [{"status": "AT_PICKUP", "at": iso(), "byUserId": users["driver"]["id"]}]})
+        p=load["origin"] if len(sys.argv) > 1 and sys.argv[1] == "at-pickup" else load["destination"]
         next_load = needed(db, "loads", "LD-return").data
         put(db, "loads", {**next_load, "destination": {**p, "lat": p["lat"] + 0.01, "label": "Pretoria return delivery test gate"}})
         db.add(VehiclePosition(trip_id="TP-parent",truck_id="TR-test",reported_by=users["driver"]["id"],recorded_at=now(),received_at=now(),lat=p["lat"],lng=p["lng"],accuracy_m=10))
