@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Check, ChevronDown, Layers3 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { AddressInput } from "@/components/tamp/AddressInput";
 import type { Place } from "@/types/domain";
@@ -113,207 +114,258 @@ export default function Market() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b border-border bg-graphite">
-        <nav className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-5 text-xs font-bold sm:text-sm">
+        <nav className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-8 text-xs font-bold sm:text-sm">
           <Link to="/">
-            <img className="w-24 sm:w-32" src="/tamp-logo-transparent.webp" alt="TAMP home" />
+            <img className="w-16 sm:w-28" src="/tamp-logo-transparent.webp" alt="TAMP home" />
           </Link>
+          <span className="border-l border-border pl-3 text-base font-extrabold tracking-tight sm:text-xl">
+            Market
+          </span>
           <Link className="ml-auto" to="/register?role=transporter">
             List a vehicle
           </Link>
-          <Link className="rounded-lg border border-border px-3 py-2" to="/login">
+          <Link className="rounded-full bg-foreground px-4 py-2 text-background" to="/login">
             Sign in
           </Link>
         </nav>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:py-12">
-        <p className="mb-3 inline-block border-l-4 border-signal pl-3 text-xs font-bold uppercase tracking-widest">
-          TAMP Market
-        </p>
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-10">
         <h1
           ref={top}
           tabIndex={-1}
-          className="text-3xl font-extrabold tracking-tight outline-none sm:text-5xl"
+          className={result ? "text-3xl font-extrabold tracking-tight outline-none" : "sr-only"}
         >
-          {result ? "Nearby transport" : "What are you moving?"}
+          {result ? "Nearby transport" : "Find local transport"}
         </h1>
         <form hidden={!!result} onSubmit={search}>
-          <p className="mt-3 text-sm text-muted-foreground">
-            Choose a vehicle or compare local options. No account needed.
-          </p>
-          <fieldset disabled={pending} className="mt-6 min-w-0 space-y-5">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              {(Object.keys(types) as Category[]).map((key) => {
-                const [name, asset, caption] = types[key];
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={key === category}
-                    className={`rounded-2xl border p-3 text-left transition hover:border-signal ${key === category ? "border-signal bg-signal/10 ring-1 ring-signal" : "border-border bg-graphite"}`}
-                    onClick={() => choose(key)}
-                  >
-                    {asset ? (
-                      <img
-                        src={`/fleet/tamp-${asset}.webp`}
-                        alt=""
-                        className="h-20 w-full object-contain"
-                      />
-                    ) : (
-                      <div className="flex h-20 items-end justify-center gap-1 pb-4" aria-hidden>
-                        {[3, 5, 7].map((n) => (
-                          <span
-                            key={n}
-                            className="w-6 rounded-sm bg-signal"
-                            style={{ height: n * 8 }}
+          <fieldset disabled={pending} className="min-w-0">
+            <div className="grid items-start gap-6 lg:grid-cols-[1.35fr_1fr] lg:gap-8">
+              <div className="min-w-0">
+                <div className="relative isolate overflow-hidden rounded-3xl bg-[#10191d] px-5 pt-7 pb-11 text-white sm:px-8 sm:pt-9 sm:pb-14">
+                  <div
+                    aria-hidden
+                    className="absolute -right-[4%] top-[13%] -z-10 aspect-square w-[43%] rounded-full bg-gradient-to-br from-[#ffdb4b] to-[#efa800] ring-1 ring-white/25 ring-offset-[14px] ring-offset-transparent"
+                  />
+                  <div
+                    aria-hidden
+                    className="absolute inset-x-0 bottom-0 -z-10 h-[22%] bg-gradient-to-b from-[#42494c] to-[#11191f]"
+                  />
+                  <img
+                    key={category}
+                    alt=""
+                    src={"/fleet/tamp-" + (types[category][1] || "panel-van") + ".webp"}
+                    className="absolute bottom-[8%] right-[1%] -z-10 h-[58%] w-[49%] object-contain object-bottom drop-shadow-xl motion-safe:animate-in motion-safe:fade-in"
+                  />
+                  <p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#ffca12]">
+                    Local transport
+                  </p>
+                  <h2 className="mt-3 text-[clamp(1.45rem,4vw,3rem)] font-extrabold leading-[1.04] tracking-[-.05em]">
+                    What are
+                    <br />
+                    you moving?
+                  </h2>
+                  <p className="mt-3 max-w-[48%] text-xs text-white/90 sm:text-sm">
+                    No sign-in needed.
+                  </p>
+                </div>
+                <h2 className="mb-4 mt-7 text-lg font-extrabold tracking-tight">
+                  Choose a vehicle
+                </h2>
+                <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                  {(Object.keys(types) as Category[]).map((key) => {
+                    const [name, asset, caption] = types[key];
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={key === category}
+                        className={`relative min-w-0 rounded-2xl border px-1 py-3 transition hover:border-signal sm:p-4 ${key === category ? "border-signal bg-signal/10 ring-1 ring-signal" : "border-border bg-graphite"}`}
+                        onClick={() => choose(key)}
+                      >
+                        {category === key && (
+                          <Check
+                            aria-hidden
+                            className="absolute right-2 top-2 size-4 rounded-full bg-signal p-0.5 text-black"
+                            strokeWidth={3}
                           />
-                        ))}
-                      </div>
-                    )}
-                    <span className="block text-sm font-bold">{name}</span>
-                    <span className="text-xs text-muted-foreground">{caption}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="grid gap-4 md:grid-cols-2">
-              <section className="min-w-0 space-y-4 rounded-2xl border border-border bg-graphite p-5">
-                <h2 className="text-lg font-bold">Route and pickup</h2>
-                <div>
-                  <p className="mb-1 text-xs font-semibold">Pickup</p>
-                  <AddressInput
-                    value={from}
-                    onSelect={(p) => {
-                      setFrom(p);
-                      editPickup(false);
-                    }}
-                    onTextEdit={() => editPickup(true)}
-                    placeholder="Pickup address"
-                  />
+                        )}
+                        {asset ? (
+                          <img
+                            src={`/fleet/tamp-${asset}.webp`}
+                            alt=""
+                            className="mt-2 h-12 w-full object-contain sm:h-16"
+                          />
+                        ) : (
+                          <div className="mt-2 grid h-12 place-items-center sm:h-16">
+                            <Layers3 aria-hidden className="size-8 sm:size-10" strokeWidth={1.5} />
+                          </div>
+                        )}
+                        <span className="mt-2 block text-[11px] font-bold sm:text-sm">{name}</span>
+                        <span className="mt-1 hidden text-xs text-muted-foreground sm:block">
+                          {caption}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
-                <div>
-                  <p className="mb-1 text-xs font-semibold">Delivery</p>
-                  <AddressInput
-                    value={to}
-                    onSelect={(p) => {
-                      setTo(p);
-                      editDelivery(false);
-                    }}
-                    onTextEdit={() => editDelivery(true)}
-                    placeholder="Delivery address"
-                  />
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {["As soon as possible", "Schedule pickup"].map((label, i) => (
-                    <button
-                      type="button"
-                      key={label}
-                      aria-pressed={scheduled === !!i}
-                      onClick={() => schedule(!!i)}
-                      className={`rounded-lg px-3 py-2 text-xs font-semibold ${scheduled === !!i ? "bg-signal text-signal-foreground" : "border border-border"}`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                {scheduled && (
-                  <label className="block text-xs font-semibold">
-                    Pickup date and time (SAST)
-                    <input name="time" required type="datetime-local" className={input} />
-                  </label>
-                )}
-              </section>
-              <section className="min-w-0 space-y-4 rounded-2xl border border-border bg-graphite p-5 text-xs font-semibold">
-                <h2 className="text-lg font-bold">Your goods</h2>
-                <label className="block">
-                  Description (optional)
-                  <textarea
-                    className={input}
-                    maxLength={1000}
-                    placeholder="A single bed, a desk and four boxes"
-                  />
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                  <label>
-                    Weight (kg)
-                    <input
-                      className={input}
-                      name="weight"
-                      type="number"
-                      min="0.01"
-                      max="200000"
-                      step="0.01"
-                      placeholder="If known"
+              </div>
+              <div className="min-w-0 rounded-3xl border border-border bg-graphite p-5 shadow-sm sm:p-7">
+                <section className="min-w-0 space-y-4 [&_input[type=text]]:py-3">
+                  <h2 className="text-2xl font-extrabold tracking-tight">Plan your move</h2>
+                  <div>
+                    <p className="mb-1 text-xs font-semibold">Pickup</p>
+                    <AddressInput
+                      value={from}
+                      onSelect={(p) => {
+                        setFrom(p);
+                        editPickup(false);
+                      }}
+                      onTextEdit={() => editPickup(true)}
+                      placeholder="Pickup address"
                     />
-                  </label>
-                  <label>
-                    Volume (m³)
-                    <input
-                      className={input}
-                      name="volume"
-                      type="number"
-                      min="0.01"
-                      max="10000"
-                      step="0.01"
-                      placeholder="If known"
+                  </div>
+                  <div>
+                    <p className="mb-1 text-xs font-semibold">Delivery</p>
+                    <AddressInput
+                      value={to}
+                      onSelect={(p) => {
+                        setTo(p);
+                        editDelivery(false);
+                      }}
+                      onTextEdit={() => editDelivery(true)}
+                      placeholder="Delivery address"
                     />
-                  </label>
-                </div>
-                <label className="flex gap-2">
-                  <input type="checkbox" name="assistance" />
-                  Help loading and offloading
-                </label>
-                <label className="flex gap-2">
-                  <input type="checkbox" name="covered" />
-                  Covered cargo area
-                </label>
-                <label className="block">
-                  Add photos (optional)
-                  <input
-                    type="file"
-                    multiple
-                    accept="image/jpeg,image/png,image/webp"
-                    className="mt-2 block w-full font-normal file:mr-2 file:rounded-lg file:bg-steel file:p-2"
-                    onChange={(e) => {
-                      const files = Array.from(e.target.files ?? []);
-                      if (
-                        files.length > 4 ||
-                        files.some(
-                          (file) =>
-                            file.size > 5 * 1024 * 1024 ||
-                            !["image/jpeg", "image/png", "image/webp"].includes(file.type),
-                        )
-                      ) {
-                        e.target.value = "";
-                        setPhotos([]);
-                        setError("Choose up to four JPG, PNG or WebP photos, each under 5 MB.");
-                      } else {
-                        setPhotos(files);
-                        setError("");
-                      }
-                    }}
-                  />
-                </label>
-                {photos.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {photos.map((file, i) => (
-                      <Photo key={i} file={file} />
+                  </div>
+                  <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-background p-1">
+                    {["As soon as possible", "Schedule pickup"].map((label, i) => (
+                      <button
+                        type="button"
+                        key={label}
+                        aria-pressed={scheduled === !!i}
+                        onClick={() => schedule(!!i)}
+                        className={`rounded-lg px-1 py-3 text-xs font-semibold ${scheduled === !!i ? "bg-signal text-signal-foreground" : "text-muted-foreground"}`}
+                      >
+                        {label}
+                      </button>
                     ))}
                   </div>
+                  {scheduled && (
+                    <label className="block text-xs font-semibold">
+                      Pickup date and time (SAST)
+                      <input name="time" required type="datetime-local" className={input} />
+                    </label>
+                  )}
+                </section>
+                <section className="mt-5 space-y-4 border-t border-border pt-5 text-xs font-semibold">
+                  <h2 className="text-base font-bold">
+                    Cargo details{" "}
+                    <span className="text-xs font-normal text-muted-foreground">(optional)</span>
+                  </h2>
+                  <div className="grid grid-cols-2 gap-3">
+                    <label>
+                      Weight (kg)
+                      <input
+                        className={input}
+                        name="weight"
+                        type="number"
+                        min="0.01"
+                        max="200000"
+                        step="0.01"
+                        placeholder="If known"
+                      />
+                    </label>
+                    <label>
+                      Volume (m³)
+                      <input
+                        className={input}
+                        name="volume"
+                        type="number"
+                        min="0.01"
+                        max="10000"
+                        step="0.01"
+                        placeholder="If known"
+                      />
+                    </label>
+                  </div>
+                  <label className="flex items-center gap-2">
+                    <input className="size-4 accent-signal" type="checkbox" name="assistance" />
+                    Help loading and offloading
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input className="size-4 accent-signal" type="checkbox" name="covered" />
+                    Covered cargo area
+                  </label>
+                  <details className="group border-t border-border pt-4">
+                    <summary className="flex cursor-pointer items-center justify-between text-sm font-bold">
+                      Notes and photos
+                      <ChevronDown className="size-4 group-open:rotate-180" />
+                    </summary>
+                    <div className="mt-4 space-y-3">
+                      <label className="block">
+                        Description (optional)
+                        <textarea
+                          className={input}
+                          maxLength={1000}
+                          placeholder="A single bed, a desk and four boxes"
+                        />
+                      </label>
+                      <label className="block">
+                        Add photos (optional)
+                        <input
+                          type="file"
+                          multiple
+                          accept="image/jpeg,image/png,image/webp"
+                          className="mt-2 block w-full font-normal file:mr-2 file:rounded-lg file:bg-steel file:p-2"
+                          onChange={(e) => {
+                            const files = Array.from(e.target.files ?? []);
+                            if (
+                              files.length > 4 ||
+                              files.some(
+                                (file) =>
+                                  file.size > 5 * 1024 * 1024 ||
+                                  !["image/jpeg", "image/png", "image/webp"].includes(file.type),
+                              )
+                            ) {
+                              e.target.value = "";
+                              setPhotos([]);
+                              setError(
+                                "Choose up to four JPG, PNG or WebP photos, each under 5 MB.",
+                              );
+                            } else {
+                              setPhotos(files);
+                              setError("");
+                            }
+                          }}
+                        />
+                      </label>
+                      {photos.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {photos.map((file, i) => (
+                            <Photo key={i} file={file} />
+                          ))}
+                        </div>
+                      )}
+                      <p className="font-normal text-muted-foreground">
+                        Notes and photos stay on this page. Search uses the route, timing,
+                        measurements and options you select.
+                      </p>
+                    </div>
+                  </details>
+                </section>
+                {error && (
+                  <p role="alert" className="mt-4 text-sm text-danger">
+                    {error}
+                  </p>
                 )}
-                <p className="font-normal text-muted-foreground">
-                  Notes and photos stay on this page. Search uses the route, timing, measurements
-                  and options you select.
-                </p>
-              </section>
+                <button
+                  type="submit"
+                  className={button + " mt-6 flex w-full items-center justify-center gap-3 py-4"}
+                >
+                  {pending ? "Finding vehicles…" : "Find nearby transport"}
+                  <ArrowRight className="size-4" aria-hidden />
+                </button>
+              </div>
             </div>
-            {error && (
-              <p role="alert" className="text-sm text-danger">
-                {error}
-              </p>
-            )}
-            <button type="submit" className={button + " w-full"}>
-              {pending ? "Finding vehicles…" : "Find nearby transport"}
-            </button>
           </fieldset>
         </form>
         {result && (
@@ -345,13 +397,20 @@ export default function Market() {
             {result.vehicles.length ? (
               <>
                 <p className="text-sm">
+                  <strong className="mb-2 block text-lg">
+                    {result.vehicles.length} {result.vehicles.length === 1 ? "vehicle" : "vehicles"}{" "}
+                    found
+                  </strong>
                   Best matches first. Estimates use the higher of the minimum charge and the
                   distance rate. Extras may apply. Confirm availability and final pricing with the
                   transporter.
                 </p>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {result.vehicles.map((v, i) => (
-                    <article key={i} className="rounded-2xl border border-border bg-graphite p-5">
+                    <article
+                      key={i}
+                      className="overflow-hidden rounded-2xl border border-border bg-graphite p-5 shadow-sm"
+                    >
                       <div className="flex flex-wrap justify-between gap-2 text-sm font-bold">
                         <span className="rounded-full bg-signal px-3 py-1 text-black">
                           {v.score}/100 match
@@ -367,7 +426,7 @@ export default function Market() {
                       <img
                         src={`/fleet/tamp-${types[v.category][1]}.webp`}
                         alt=""
-                        className="h-36 w-full object-contain"
+                        className="my-4 h-40 w-full rounded-xl bg-gradient-to-b from-[#fafafa] to-[#ebeae5] object-contain p-3"
                       />
                       <p className="text-xs text-muted-foreground">
                         Illustration · Within approximately {v.pickupBandKm} km of pickup

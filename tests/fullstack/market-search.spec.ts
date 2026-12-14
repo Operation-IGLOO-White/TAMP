@@ -26,6 +26,7 @@ test("guest can compare local vehicles, then edit the same move", async ({ page 
     await page.getByPlaceholder(field).fill(city);
     await page.getByText(city + " (city centre)", { exact: true }).click();
   }
+  await page.getByText("Notes and photos", { exact: true }).click();
   await page.getByPlaceholder(/single bed/).fill("Two crates");
   await page.getByLabel("Weight (kg)").fill("800");
   await page.getByLabel("Help loading and offloading").check();
