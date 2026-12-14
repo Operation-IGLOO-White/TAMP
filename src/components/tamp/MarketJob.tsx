@@ -1,3 +1,5 @@
+import { MarketWaybill } from "./MarketWaybill";
+import { steps, labels, stamp } from "@/lib/market-trip";
 import { MarketBill, IssuePanel } from "./MarketFinance";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -6,24 +8,6 @@ import "leaflet/dist/leaflet.css";
 import { marketApi, activeJob, type Booking, type Quote, type Point } from "@/lib/market-quotes";
 import { openExternalNavigation } from "@/lib/external-navigation";
 
-const steps = [
-  "BOOKED",
-  "TO_PICKUP",
-  "AT_PICKUP",
-  "LOADED",
-  "IN_TRANSIT",
-  "AT_DELIVERY",
-  "DELIVERED",
-];
-const labels = [
-  "Booked",
-  "Heading to pickup",
-  "At pickup",
-  "Goods loaded",
-  "In transit",
-  "At destination",
-  "Delivered",
-];
 const actions = [
   "Start trip",
   "Arrived at pickup",
@@ -40,13 +24,7 @@ type Props = {
   token?: string | undefined;
   refresh: () => Promise<unknown>;
 };
-const stamp = (v: string) =>
-  new Date(v).toLocaleString("en-ZA", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    hour12: true,
-    timeZone: "Africa/Johannesburg",
-  }) + " SAST";
+
 type Route = {
   geometry: { coordinates: [number, number][] };
   distanceKm: number;
@@ -188,6 +166,7 @@ export function MarketJob(props: Props) {
   const { quote, job, token, refresh } = props;
   const index = steps.indexOf(job.stage);
   const active = activeJob(quote);
+  const split = quote.offers.find((o) => o.state === "AGREED")?.split;
   const path = "requests/" + quote.id + "/trip";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -254,12 +233,21 @@ export function MarketJob(props: Props) {
   const target = index < 3 ? quote.search.origin : quote.search.destination;
   return (
     <div className="space-y-3 rounded-xl border border-border bg-background p-4">
-      <p className="font-mono text-xs">{job.id}</p>
-      <h3 className="text-lg font-black">{labels[index] ?? "Cancelled"}</h3>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-lg font-black">{labels[index] ?? "Cancelled"}</h3>
+        <MarketWaybill job={job} quote={quote} />
+      </div>
       <p>
+        {job.stage !== "CANCELLED" && <span className="mr-2 text-xs font-bold">Price agreed</span>}
         {job.name} · {job.registration} ·{" "}
         {(job.price / 100).toLocaleString("en-ZA", { style: "currency", currency: "ZAR" })}
       </p>
+      {!token && active && split && (
+        <p className="text-xs text-muted-foreground">
+          After commission ·{" "}
+          {(split.net / 100).toLocaleString("en-ZA", { style: "currency", currency: "ZAR" })}
+        </p>
+      )}
       {token && active && (
         <div className="flex gap-3">
           {job.pictures?.map((k) => (
@@ -399,14 +387,6 @@ export function MarketJob(props: Props) {
           {error}
         </p>
       )}
-      <details>
-        <summary className="cursor-pointer font-bold">Job history</summary>
-        {job.events.map((event) => (
-          <p className="mt-2 text-xs" key={event.stage}>
-            {labels[steps.indexOf(event.stage)] ?? "Cancelled"} · {stamp(event.at)}
-          </p>
-        ))}
-      </details>
     </div>
   );
 }

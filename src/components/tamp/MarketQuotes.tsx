@@ -332,23 +332,8 @@ export function QuotePanel({
     queryFn: () => marketApi<Quote>("requests/" + quote.id),
     enabled: false,
   });
-  return (
-    <article className="app-surface space-y-3 p-5 text-sm [overflow-wrap:anywhere]">
-      <p className="font-mono text-xs text-muted-foreground">{quote.id}</p>
-      <h2 className="text-base font-bold">
-        {quote.pickup} → {quote.delivery}
-      </h2>
-      <p>
-        {s.pickup ? date(s.pickup) : "As soon as possible"}
-        {s.weightKg ? " · " + s.weightKg + " kg" : ""}
-        {s.volumeM3 ? " · " + s.volumeM3 + " m³" : ""}
-        {s.assistance ? " · Loading help" : ""}
-        {s.covered ? " · Covered vehicle" : ""}
-      </p>
-      {quote.booking && (
-        <MarketJob quote={quote} job={quote.booking} token={token} refresh={refresh} />
-      )}
-      {quote.notes && <p>{quote.notes}</p>}
+  const attachments = (
+    <>
       {!token && !photos.data && (
         <button className="underline" onClick={() => photos.refetch()} disabled={photos.isFetching}>
           View cargo photos
@@ -366,9 +351,56 @@ export function QuotePanel({
           />
         ))}
       </div>
-      {quote.offers.map((o) => (
-        <Offer key={o.vehicle.listing} refId={quote.id} token={token} offer={o} refresh={refresh} />
-      ))}
+    </>
+  );
+  return (
+    <article className="app-surface space-y-3 p-5 text-sm [overflow-wrap:anywhere]">
+      {!quote.booking && <p className="font-mono text-xs text-muted-foreground">{quote.id}</p>}
+      <h2 className="text-base font-bold">
+        {quote.pickup} → {quote.delivery}
+      </h2>
+      <p>
+        {s.pickup ? date(s.pickup) : "As soon as possible"}
+        {s.weightKg ? " · " + s.weightKg + " kg" : ""}
+        {s.volumeM3 ? " · " + s.volumeM3 + " m³" : ""}
+        {s.assistance ? " · Loading help" : ""}
+        {s.covered ? " · Covered vehicle" : ""}
+      </p>
+      {quote.booking && (
+        <MarketJob quote={quote} job={quote.booking} token={token} refresh={refresh} />
+      )}
+      {quote.booking ? (
+        <details className="border-t border-border pt-3">
+          <summary className="cursor-pointer font-semibold">Cargo photos and price history</summary>
+          <div className="mt-3 space-y-3">
+            {attachments}
+            {quote.offers
+              .find((o) => o.state === "AGREED")
+              ?.history.map((h, i) => (
+                <div key={i} className="flex flex-wrap justify-between gap-1 text-xs">
+                  <span>
+                    {h.by === "CUSTOMER" ? "Customer" : "Driver"} · {date(h.at)}
+                  </span>
+                  <strong>{rand(h.price / 100)}</strong>
+                </div>
+              ))}
+          </div>
+        </details>
+      ) : (
+        <>
+          {quote.notes && <p>{quote.notes}</p>}
+          {attachments}
+          {quote.offers.map((o) => (
+            <Offer
+              key={o.vehicle.listing}
+              refId={quote.id}
+              token={token}
+              offer={o}
+              refresh={refresh}
+            />
+          ))}
+        </>
+      )}
     </article>
   );
 }

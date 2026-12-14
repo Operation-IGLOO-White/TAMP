@@ -34,6 +34,7 @@ export type MarketIssue = {
   at: string;
 };
 export type Booking = {
+  customer?: string | null;
   case?: MarketIssue;
   cancellation?: { by: string; reason: string };
   invoice?: Invoice | null;

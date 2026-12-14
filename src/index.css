@@ -544,3 +544,25 @@
     break-inside: avoid;
   }
 }
+
+@media print {
+  body:has(> .market-waybill[open]) > :not(.market-waybill[open]) {
+    display: none !important;
+  }
+  html:has(.market-waybill[open]),
+  body:has(> .market-waybill[open]),
+  dialog.market-waybill[open] {
+    position: static !important;
+    width: auto;
+    height: auto;
+    max-height: none;
+    max-width: none;
+    overflow: visible;
+    margin: 0;
+    background: white;
+    color: black;
+    box-shadow: none;
+  }
+  .market-waybill::backdrop { background: transparent; }
+  .market-waybill li, .market-waybill footer { break-inside: avoid; }
+}

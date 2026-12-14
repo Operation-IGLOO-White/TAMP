@@ -95,6 +95,16 @@ test("guest can compare local vehicles, then edit the same move", async ({ page,
   await page.getByText("Accept price").click();
   await expect(page.getByText("Price agreed", { exact: true })).toBeVisible();
   await expect(page.getByText("Booked", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "View waybill" }).click();
+  const waybill = page.getByRole("dialog", { name: "Market waybill" });
+  await expect(waybill).toContainText("Mpho");
+  await expect(waybill).toContainText("Two crates");
+  await expect(waybill).toContainText("800 kg");
+  const bookingRef = await waybill.getByText(/^MB-/).innerText();
+  await expect(waybill.getByText("Delivery confirmed by customer code")).toHaveCount(0);
+  expect(await waybill.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBeTruthy();
+  await waybill.getByRole("button", { name: "Close" }).click();
+  await expect(waybill).toHaveCount(0);
   await carrier.context().grantPermissions(["geolocation"]);
   await carrier.context().setGeolocation({ latitude: -26.21, longitude: 28.04 });
   await carrier.reload();
@@ -165,6 +175,25 @@ test("guest can compare local vehicles, then edit the same move", async ({ page,
   await expect(page.getByText("Payment receipt", { exact: true })).toBeVisible();
   await carrier.reload();
   await expect(carrier.getByText(/Payout recorded/)).toBeVisible();
+  await carrier.getByRole("button", { name: "View waybill" }).click();
+  const record = carrier.getByRole("dialog", { name: "Market waybill" });
+  await expect(record).toContainText(bookingRef);
+  await expect(record).toContainText("Delivery confirmed by customer code");
+  await expect(record).toContainText(invoice);
+  await expect(record).toContainText("Refund recorded");
+  await expect(record).not.toContainText(otp.slice(-6));
+  await carrier.emulateMedia({ media: "print" });
+  await expect(record).toBeVisible();
+  await expect(carrier.getByText(/Payout recorded/)).toBeHidden();
+  await expect(record.getByRole("button", { name: "Print waybill" })).toBeHidden();
+  await carrier.pdf({
+    path: test.info().outputPath("market-waybill.pdf"),
+    format: "A4",
+    margin: { top: "15mm", bottom: "15mm", left: "15mm", right: "15mm" },
+  });
+  await carrier.emulateMedia({ media: "screen" });
+  await carrier.keyboard.press("Escape");
+  await expect(record).toHaveCount(0);
   await admin.close();
   await carrier.close();
 });

@@ -82,3 +82,9 @@ Finance admins review open cases under Admin → Finance, including bookings wit
 After the bank completes the refund, record the exact approved amount and a unique bank reference. TAMP keeps the original invoice total and recalculates commission and driver earnings on the remaining amount at the original rate. A full refund closes settlement. For a partial refund, record only the revised net payout.
 
 The guest link remains active throughout review and pending refund, and for at least seven days after resolution. Cases raised after payout require separate follow-up for any money recovery. TAMP cannot reverse a completed bank transfer.
+
+## Market waybill
+
+Once a price is accepted, the customer and assigned driver can select **View waybill** on the booking. Both see the same booking reference, agreed price, route, cargo, customer, driver, registration and recorded milestones in South African time. The booking card keeps cargo photos and price history collapsed.
+
+Select **Print waybill** to print the current document or save it as a PDF. The document omits live coordinates, codes, contact details, payment references and private earnings. Delivery confirmation appears after the customer code is verified. The invoice remains a separate record. Cancelled jobs show the cancellation reason and retain their recorded history.
