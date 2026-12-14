@@ -1,5 +1,5 @@
 import { marketDriver } from "@/lib/market-fleet";
-import { useMarketInbox } from "@/lib/market-quotes";
+import { activeJob, useMarketInbox } from "@/lib/market-quotes";
 import { driverJobState } from "@/lib/driver-jobs";
 import { useReturnLoads } from "@/lib/use-return-loads";
 import { useCharterEngagements } from "@/lib/use-charter-engagements";
@@ -395,7 +395,7 @@ function navItemActive(item: NavItem, pathname: string, search: string) {
 function useSidebarCounts(playSound = true): Record<string, number> {
   const { role, me, authParty, matches, trips, dispatches, parties, trucks, vehicles, disputes, loads } = useTamp();
   const passengerCount = useCharterEngagements().data ?? 0;
-  const marketCount = useMarketInbox(me.id, marketDriver(authParty)).data?.filter(q => q.offers[0]?.state === "TRANSPORTER").length ?? 0;
+  const marketCount = useMarketInbox(me.id, marketDriver(authParty)).data?.filter(q => activeJob(q) || q.offers[0]?.state === "TRANSPORTER").length ?? 0;
   const returnMatchCount = useReturnLoads(role === "TRANSPORTER").data?.total ?? 0;
   const counts = useMemo(() => {
     const latestDispatch = new Map<string, (typeof dispatches)[number]>();

@@ -1,3 +1,4 @@
+import { MarketJob } from "./MarketJob";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
@@ -108,8 +109,9 @@ export function RequestPrice({
           </label>
         )}
         <p>
-          Each selected driver can accept {custom ? "your price" : "their estimate"}, counter
-          or decline. The first agreement closes all other offers. Booking is separate.
+          Each selected driver can accept {custom ? "your price" : "their estimate"}, counter or
+          decline. The first acceptance books that driver and closes other offers. Payment is due
+          after delivery.
         </p>
         <div className="grid gap-3 font-bold sm:grid-cols-3">
           <label>
@@ -228,19 +230,24 @@ function Offer({
         </strong>
       </div>
       <p className="font-mono text-2xl font-bold">{rand(last.price / 100)}</p>
+      {offer.split && (
+        <p className="text-sm">
+          Commission {Number((offer.split.rate * 100).toFixed(3))}% · {rand(offer.split.fee / 100)}{" "}
+          · <strong>You earn {rand(offer.split.net / 100)}</strong>
+        </p>
+      )}
       <p>Original estimate · {rand(vehicle.estimateZar)}</p>
       <details>
         <summary className="cursor-pointer font-semibold">Price history</summary>
         {history.map((h, i) => (
           <p key={i} className="mt-2 text-xs">
-            {h.by === "CUSTOMER" ? "Customer" : "Driver"} · {rand(h.price / 100)} ·{" "}
-            {date(h.at)}
+            {h.by === "CUSTOMER" ? "Customer" : "Driver"} · {rand(h.price / 100)} · {date(h.at)}
           </p>
         ))}
       </details>
       {state === "AGREED" && (
         <p className="rounded-xl bg-success/10 p-3">
-          Price agreed. No vehicle has been booked or payment taken.
+          Price agreed. Payment is handled after delivery.
         </p>
       )}
       {["CUSTOMER", "TRANSPORTER"].includes(state) && (
@@ -249,7 +256,8 @@ function Offer({
       {mine && (
         <fieldset disabled={busy} className="min-w-0 space-y-3 disabled:opacity-60">
           <p className="text-xs">
-            Accepting agrees the price and closes competing offers. It does not book the vehicle.
+            Accepting books this driver and vehicle at the displayed price and closes competing
+            offers.
           </p>
           <div className="flex flex-wrap gap-2">
             <button onClick={() => decide("accept")} className={btn}>
@@ -337,6 +345,9 @@ export function QuotePanel({
         {s.assistance ? " · Loading help" : ""}
         {s.covered ? " · Covered vehicle" : ""}
       </p>
+      {quote.booking && (
+        <MarketJob quote={quote} job={quote.booking} token={token} refresh={refresh} />
+      )}
       {quote.notes && <p>{quote.notes}</p>}
       {!token && !photos.data && (
         <button className="underline" onClick={() => photos.refetch()} disabled={photos.isFetching}>
@@ -368,7 +379,7 @@ export function GuestQuotes({ link }: { link: string }) {
     queryKey: ["guest-market", id, token],
     queryFn: () => marketApi<Quote>("requests/" + encodeURIComponent(id), undefined, token),
     retry: false,
-    refetchInterval: 30000,
+    refetchInterval: (q) => (q.state.data?.booking ? 10000 : 30000),
     gcTime: 0,
     enabled: !!token,
   });
@@ -377,10 +388,11 @@ export function GuestQuotes({ link }: { link: string }) {
       <Link to="/market" className="font-bold">
         Back to Market
       </Link>
-      <h1 className="text-3xl font-black">Your offers</h1>
+      <h1 className="text-3xl font-black">{q.data?.booking ? "Your booking" : "Your offers"}</h1>
       <p className="text-sm">
-        Keep this private link to review replies without signing in. Offers expire within 48 hours
-        or at pickup, whichever comes first.
+        {q.data?.booking
+          ? "Keep this link private. You can track the job here and review it for seven days after it closes."
+          : "Keep this private link to review replies without signing in. Offers expire within 48 hours or at pickup, whichever comes first."}
       </p>
       {!token || q.isError ? (
         <p role="alert">{q.error?.message || "Invalid private link"}</p>
@@ -390,7 +402,7 @@ export function GuestQuotes({ link }: { link: string }) {
         <p>Loading offers…</p>
       )}
       <button className={btn} onClick={() => q.refetch()} disabled={!token || q.isFetching}>
-        Refresh offers
+        {q.data?.booking ? "Refresh booking" : "Refresh offers"}
       </button>
     </main>
   );

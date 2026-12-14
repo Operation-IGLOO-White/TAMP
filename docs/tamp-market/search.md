@@ -47,6 +47,28 @@ Search returns the estimated total in rand. Select one vehicle per providerGroup
 2. POST /api/v1/market/requests with multipart payload (JSON) and optional photos. Include search, listings, name, email, code, pickupLabel, deliveryLabel and optional mobile, notes and price. All negotiated amounts are **integer South African cents**. Omit price or pass null for the server estimate.
 3. Open /market#quote=REFERENCE.KEY to review. Keep the link private. The frontend supplies KEY via X-Market-Key to GET and POST /api/v1/market/requests/REFERENCE. A guest link expires seven days after the request deadline.
 4. Transporters open /transporter/market. GET /api/v1/market/inbox returns their offers. Each transporter can see only their own price history for a request.
-5. The party whose turn it is sends listing, version (current history length) and action (accept, counter or decline). Counters require a different price and may include hours. Offers close within 48 hours of creation or at scheduled pickup, whichever comes first. An acceptance locks the request, checks eligibility again and closes competing offers. AGREED records a price only. Booking, reservation, dispatch and settlement are separate operations.
+5. The party whose turn it is sends listing, version (current history length) and action (accept, counter or decline). Counters require a different price and may include hours. Offers close within 48 hours of creation or at scheduled pickup, whichever comes first. An acceptance locks the request, checks eligibility again and closes competing offers. New acceptances create a booking and reserve the driver and vehicle immediately. Existing price agreements without a booking remain historical. Delivery issues an invoice for manual EFT reconciliation.
 
 Apply the backend Alembic migration z67de8901f2a before release. Configure FRONTEND_URL for customer links and SMTP or Mailjet for production. Run tests/fullstack/market-search.spec.ts with local routing, development email codes and an isolated migrated test database.
+
+## Booking and tracking
+
+The accepted offer creates an MB reference on the private Market request. The individual owner drives the vehicle. Only one active Market job is allowed per driver, including scheduled jobs. The driver opens TAMP Market in the transporter workspace. The guest uses the original private link, which remains valid for the trip and seven days after closure.
+
+POST /api/v1/market/requests/REFERENCE/trip advances one step at a time. The sequence is BOOKED, TO_PICKUP, AT_PICKUP, LOADED, IN_TRANSIT, AT_DELIVERY and DELIVERED. The customer can cancel until LOADED. AT_DELIVERY emails a ten-minute code. Only the driver can submit the code to finish. Delivery and cancellation release the vehicle and remove the position. Customers can rate a delivered job once. The driver sees the agreed total, commission and net earnings separately.
+
+GPS requires location permission and an active driver page. Keep it visible during the trip. Background browsers and external navigation apps can interrupt updates. The customer sees the last position with a timestamp and a stale warning after 90 seconds. The route endpoint returns a driving estimate, with an approximate fallback when routing is unavailable.
+
+## Payments and driver settlements
+
+Configure MARKET_EFT_INSTRUCTIONS with the verified platform bank details before enabling EFT reporting. The guest sees these instructions only on a delivered, unpaid booking. With no instructions configured, the screen directs the guest to support and disables reporting. Set FRONTEND_URL and production email delivery so customers can reopen their private link.
+
+The server snapshots PLATFORM_COMMISSION_RATE (default 0.10) per request. The Market offer is an all-in ZAR amount. Unlike freight contracts, Market quotes have no VAT breakdown. Commission is calculated on the agreed gross total, rounded half-up to cents once. For a R500 offer at 10%, the customer pays R500, TAMP retains R50 and the driver receives R450. No separate tax calculation or tax invoice is generated.
+
+1. OTP-confirmed delivery issues one invoice. Cancellation creates none. INVOICE_DUE_DAYS defaults to seven. The private link stays valid through at least seven days after the due date or payment confirmation.
+2. Customers pay by EFT outside TAMP and report the bank reference. Reporting does not confirm payment.
+3. In Admin → Finance → Market payments and driver settlements, check the incoming bank statement against the invoice before entering the exact amount and unique reference. Reject an unmatched report with a reason to allow resubmission.
+4. Verify the driver’s payout details separately, make the transfer outside TAMP and record the completed net transfer. A settlement hold blocks recording transfers until lifted. References, reasons, amounts, actors and timestamps remain in the admin record.
+5. Customers see their payment receipt and drivers see settlement status and earnings. Historical deliveries without an invoice are excluded from the financial totals.
+
+The application records transfers only. It does not connect to a bank, charge cards, hold funds or initiate payouts. Run the Market Playwright test with PLATFORM_COMMISSION_RATE=0.10 and dummy MARKET_EFT_INSTRUCTIONS to exercise payment reporting and reconciliation.

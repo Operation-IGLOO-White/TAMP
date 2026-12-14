@@ -94,5 +94,63 @@ test("guest can compare local vehicles, then edit the same move", async ({ page,
   await page.reload();
   await page.getByText("Accept price").click();
   await expect(page.getByText("Price agreed", { exact: true })).toBeVisible();
+  await expect(page.getByText("Booked", { exact: true })).toBeVisible();
+  await carrier.context().grantPermissions(["geolocation"]);
+  await carrier.context().setGeolocation({ latitude: -26.21, longitude: 28.04 });
+  await carrier.reload();
+  await expect(carrier.getByText("Waze")).toHaveCount(0);
+  await carrier.getByRole("button", { name: "Start trip", exact: true }).click();
+  await expect(carrier.getByText("Location shared", { exact: false })).toBeVisible();
+  await expect(carrier.getByText("Waze")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/Last driver position/)).toBeVisible();
+  for (const name of [
+    "Arrived at pickup",
+    "Goods loaded",
+    "Start delivery",
+    "Arrived at destination",
+  ]) {
+    await carrier.getByRole("button", { name, exact: true }).click();
+  }
+  await expect(carrier.getByLabel("Customer delivery code")).toBeVisible();
+  await page.reload();
+  const otp = await page.getByText(/Development delivery code/).innerText();
+  await carrier.getByLabel("Customer delivery code").fill(otp.slice(-6));
+  await carrier.getByRole("button", { name: "Confirm delivery" }).click();
+  await expect(carrier.getByText("Delivered", { exact: true }).first()).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Rate 5 out of 5" }).click();
+  await expect(page.getByText("Driver rating · 5/5")).toBeVisible();
+  await expect(page.getByText("Payment due", { exact: true })).toBeVisible();
+  const invoice = await page.getByText(/^MI-/).innerText();
+  if (await page.getByText("Report payment", { exact: true }).count()) {
+    await page.getByLabel("Bank transaction reference").fill("CUSTOMER-" + seed);
+    await page.getByText("Report payment", { exact: true }).click();
+    await expect(page.getByText(/Awaiting bank verification/)).toBeVisible();
+  }
+  const admin = await browser.newPage();
+  await admin.goto("/login");
+  await admin.getByPlaceholder("Enter your email address").fill("finance-" + seed + "@example.com");
+  await admin.getByPlaceholder("Enter your password").fill("Testing-password-123");
+  await admin.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(admin).not.toHaveURL(/\/login$/);
+  await admin.goto("/admin/finance");
+  await admin.getByPlaceholder(/Search invoice, booking/).fill(invoice);
+  const bill = admin.locator("details").filter({ hasText: invoice });
+  for (const [amount, status] of [
+    ["500", "paid"],
+    ["450", "settled"],
+  ] as const) {
+    await bill.locator("summary").click();
+    await bill.getByLabel("Verified amount (R)").fill(amount);
+    await bill.getByLabel("Unique bank reference").fill(seed + amount);
+    await bill.getByText("Save record").click();
+    await expect(bill.locator("summary")).toContainText(status);
+  }
+  await page.reload();
+  await expect(page.getByText("Payment receipt", { exact: true })).toBeVisible();
+  await carrier.reload();
+  await expect(carrier.getByText(/Payout recorded/)).toBeVisible();
+  await admin.close();
   await carrier.close();
 });

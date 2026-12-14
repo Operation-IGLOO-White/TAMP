@@ -13,6 +13,8 @@ from app.services.records import put
 
 def seed(db):
     key = uuid4().hex
+    admin = create_party(db, "finance-" + key + "@example.com", "Testing-password-123", "ADMIN", "Market Admin", "Finance")
+    admin.data = {**admin.data, "verification": "VERIFIED"}
     user = create_party(db, key + "@example.com", "Testing-password-123", "TRANSPORTER", "Test", "Local Moves " + key[:8])
     user.data = {**user.data, "verification": "VERIFIED", "transporterType": "Individual"}
     _, truck, _ = fixtures({role: user.data for role in ("owner", "carrier", "driver")})

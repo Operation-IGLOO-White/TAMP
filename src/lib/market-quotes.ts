@@ -7,13 +7,46 @@ export type Listing = {
   category: string;
   registration?: string;
 };
+export type Point = { lat: number; lng: number };
+export type Invoice = {
+  id: string;
+  status: "ISSUED" | "PAID" | "SETTLED";
+  total: number;
+  issuedAt: string;
+  dueAt: string;
+  paidAt?: string;
+  paidOutAt?: string;
+  held?: boolean;
+  reported?: string;
+  rejected?: boolean;
+  instructions?: string;
+  fee?: number;
+  net?: number;
+};
+export type Booking = {
+  invoice?: Invoice | null;
+  id: string;
+  name: string;
+  registration: string;
+  price: number;
+  stage: string;
+  position?: Point & { at: string };
+  pictures?: string[];
+  contact?: string;
+  rating?: number;
+  testCode?: string;
+  events: { stage: string; at: string }[];
+};
 export type Quote = {
+  booking?: Booking;
   id: string;
   pickup: string;
   delivery: string;
   notes: string;
   photos?: string[];
   search: {
+    origin: Point;
+    destination: Point;
     pickup: string | null;
     weightKg: number | null;
     volumeM3: number | null;
@@ -21,6 +54,7 @@ export type Quote = {
     assistance: boolean;
   };
   offers: {
+    split?: { rate: number; fee: number; net: number };
     vehicle: Listing;
     state: string;
     expires: string;
@@ -55,7 +89,11 @@ export function useMarketInbox(id: string, enabled = true) {
     queryKey: ["market-inbox", id],
     queryFn: () => marketApi<Quote[]>("inbox"),
     enabled,
-    refetchInterval: 30000,
+    refetchInterval: (q) => (q.state.data?.some((v) => activeJob(v)) ? 10000 : 30000),
     retry: false,
   });
+}
+
+export function activeJob(q: Quote) {
+  return !!q.booking && !["DELIVERED", "CANCELLED"].includes(q.booking.stage);
 }

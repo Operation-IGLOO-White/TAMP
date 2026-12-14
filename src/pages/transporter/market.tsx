@@ -1,8 +1,9 @@
+import { MarketTotals } from "@/components/tamp/MarketFinance";
 import { Navigate } from "react-router-dom";
 import { marketDriver } from "@/lib/market-fleet";
 import { AppShell, PageHeader } from "@/components/tamp/AppShell";
 import { QuotePanel } from "@/components/tamp/MarketQuotes";
-import { useMarketInbox } from "@/lib/market-quotes";
+import { activeJob, useMarketInbox } from "@/lib/market-quotes";
 import { useTamp } from "@/context/TampContext";
 
 export default function MarketInbox() {
@@ -25,7 +26,8 @@ export default function MarketInbox() {
         }
       />
       <div className="space-y-5 p-4 sm:p-6">
-        <h2 className="text-xl font-bold">Local quote requests</h2>
+        <h2 className="text-xl font-bold">Market jobs and offers</h2>
+        <MarketTotals rows={rows} />
         {inbox.isError ? (
           <p role="alert">{inbox.error.message}</p>
         ) : inbox.isLoading ? (
@@ -37,8 +39,9 @@ export default function MarketInbox() {
           {[...rows]
             .sort(
               (a, b) =>
+                Number(activeJob(b)) - Number(activeJob(a)) ||
                 Number(b.offers[0]?.state === "TRANSPORTER") -
-                Number(a.offers[0]?.state === "TRANSPORTER"),
+                  Number(a.offers[0]?.state === "TRANSPORTER"),
             )
             .map((q) => (
               <QuotePanel quote={q} key={q.id} refresh={inbox.refetch} />
