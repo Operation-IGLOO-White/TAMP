@@ -5,7 +5,16 @@ import type { OnboardingData, OnboardingUserType, Party, RegistrationDocument, V
 
 export const listParties = (): Promise<Party[]> => trpc.query("users.list");
 
-export interface RegisterInput {
+export type RegisterInput = ({
+  userType: "CARRIER";
+
+  email: string;
+  password: string;
+  code: string;
+} & (
+  | { transporterType: "Individual" }
+  | { transporterType: "Company" | "Asset hire"; business: NonNullable<OnboardingData["business"]> }
+)) | {
   userType: OnboardingUserType;
   firstName: string;
   lastName: string;

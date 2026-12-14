@@ -97,6 +97,7 @@ export function TopNav() {
 }
 
 function VerificationNotice({ party, profilePath }: { party: Party; profilePath: string }) {
+  if (window.location.pathname === profilePath) return null;
   if (party.verification === "VERIFIED" || party.role === "ADMIN") return null;
   const rejected = party.verification === "REJECTED";
   return (

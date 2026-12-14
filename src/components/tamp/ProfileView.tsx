@@ -42,6 +42,11 @@ export function ProfileView() {
 
   return (
     <div className="min-h-full bg-background/40 p-4 sm:p-6">
+      {me.transporterType && me.verification === "PENDING" && (
+        <p className="mx-auto mb-4 max-w-5xl rounded-xl bg-signal/10 p-4 text-sm">
+          Save your contact details here, then open Verification to upload your documents.
+        </p>
+      )}
       <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-[260px_1fr] lg:items-start">
         {/* ── Left settings nav ─────────────────────────────── */}
         <aside className="overflow-hidden rounded-2xl border border-border bg-graphite">
@@ -146,7 +151,7 @@ function ProfileTab({
     try {
       await updateProfile({
         contactName: `${first} ${last}`.trim(),
-        companyName,
+        companyName: companyName.trim() || (me.transporterType === "Individual" ? `${first} ${last}`.trim() : ""),
         phone,
         province,
         avatarUrl,
@@ -251,6 +256,7 @@ function ProfileTab({
               onChange={(e) => setProvince(e.target.value)}
               className={inputCls}
             >
+              {!province && <option value="">Select province</option>}
               {PROVINCES.map((p) => (
                 <option key={p} value={p} className="bg-graphite">
                   {p}

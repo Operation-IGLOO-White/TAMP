@@ -21,6 +21,7 @@ export interface User {
   avatarUrl?: string | undefined;
   onboardingComplete?: boolean;
   onboardingUserType?: OnboardingUserType;
+  transporterType?: "Individual" | "Company" | "Asset hire";
   ownerOperator?: boolean;
   ownerOperatorTruckId?: UUID;
   kycDocument?: { name: string; uploadedAt: string; url?: string } | undefined;

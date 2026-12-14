@@ -37,6 +37,7 @@ export function registrationDocumentLabels(
   userType: OnboardingUserType,
   driverWorkType?: "OWNER" | "FLEET",
   assetHireOnly = false,
+  individual = false,
 ): string[] {
   if (userType === "DRIVER") {
     return driverWorkType === "OWNER"
@@ -45,7 +46,7 @@ export function registrationDocumentLabels(
   }
   if (userType === "CARRIER") {
     return [
-      ...BASE_REGISTRATION_DOCUMENTS.filter((label) => label !== "Transport / insurance"),
+      ...(individual ? ["Identity document", "Proof of address", "Bank confirmation"] : BASE_REGISTRATION_DOCUMENTS.filter((label) => label !== "Transport / insurance")),
       ...(assetHireOnly ? [] : CARRIER_REGISTRATION_DOCUMENTS),
     ];
   }
@@ -56,7 +57,7 @@ export function registrationDocumentLabels(
 }
 
 export function onboardingDocumentLabels(onboarding: OnboardingData): string[] {
-  const required = registrationDocumentLabels(onboarding.userType, onboarding.driver?.workType, onboarding.business?.assetHireOnly);
+  const required = registrationDocumentLabels(onboarding.userType, onboarding.driver?.workType, onboarding.business?.assetHireOnly, onboarding.business?.businessType === "Individual");
   if (required.length) return required;
   return (onboarding.documents ?? []).map((document) =>
     typeof document === "string" ? document : document.label,

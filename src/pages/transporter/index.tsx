@@ -176,7 +176,7 @@ function TransporterDashboard() {
   return (
     <AppShell>
       <PageHeader
-        title={`Welcome back, ${me.contactName.split(" ")[0]}`}
+        title={me.contactName ? `Welcome back, ${me.contactName.split(" ")[0]}` : "Welcome to TAMP"}
         actions={
           <Link
             to="/transporter/fleet"
@@ -188,6 +188,15 @@ function TransporterDashboard() {
       />
 
       <div className="space-y-8 p-6">
+        {me.transporterType && me.verification === "PENDING" && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-signal/40 bg-signal/10 p-4">
+            <div>
+              <h2 className="text-sm font-bold">Finish setting up your transporter account</h2>
+              <p className="text-xs text-muted-foreground">Add your contact details and upload documents in Profile for review before accepting jobs.</p>
+            </div>
+            <Link to="/transporter/profile" className="rounded-md bg-signal px-4 py-2 text-xs font-bold text-signal-foreground">Complete profile</Link>
+          </div>
+        )}
         {/* ① Needs you */}
         <Section title="Needs you">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

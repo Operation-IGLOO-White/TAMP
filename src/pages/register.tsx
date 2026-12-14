@@ -191,7 +191,7 @@ const USER_TYPES: {
   {
     value: "CARRIER",
     label: "Transporter",
-    blurb: "I operate trucks and haul freight.",
+    blurb: "I provide transport with a bakkie, van or truck, or run a fleet.",
     icon: Truck,
   },
   {
@@ -208,14 +208,16 @@ const USER_TYPES: {
   },
 ];
 
-type Step = "you" | "business" | "vehicle" | "work" | "verification" | "otp" | "done";
+type Step = "category" | "you" | "business" | "vehicle" | "work" | "verification" | "otp" | "done";
 
 function Register() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const [userType, setUserType] = useState<OnboardingUserType | null>(null);
-  const [step, setStep] = useState<Step>("you");
+  const direct = new URLSearchParams(window.location.search).get("role") === "transporter";
+  const [userType, setUserType] = useState<OnboardingUserType | null>(direct ? "CARRIER" : null);
+  const [category, setCategory] = useState<"Individual" | "Company">("Individual");
+  const [step, setStep] = useState<Step>(direct ? "category" : "you");
 
   const [you, setYou] = useState({
     firstName: "",
@@ -262,7 +264,9 @@ function Register() {
   const [newId, setNewId] = useState("");
   const [documentUploadWarning, setDocumentUploadWarning] = useState("");
 
-  const isBusiness = userType === "CARRIER" || userType === "BROKER";
+  const isCarrier = userType === "CARRIER";
+  const isCompany = isCarrier && category === "Company";
+  const isBusiness = userType === "BROKER";
   const isFreightOwner = userType === "CARGO_OWNER";
   const isDriver = userType === "DRIVER";
   const needsReview = isBusiness || isDriver;
@@ -272,7 +276,24 @@ function Register() {
   const register = useMutation({
     mutationFn: async () => {
       const created = await registerParty({
-        data: {
+        data: isCarrier ? {
+          userType: "CARRIER",
+          ...(category === "Company" ? {
+            transporterType: biz.assetHireOnly ? "Asset hire" as const : "Company" as const,
+            business: {
+              companyName: biz.companyName.trim(),
+              registrationNumber: biz.registrationNumber.trim(),
+              businessType: biz.businessType,
+              assetHireOnly: biz.assetHireOnly,
+              address: "",
+              contactDetails: "",
+              vat: "",
+            },
+          } : { transporterType: "Individual" as const }),
+          email: you.email.trim(),
+          password: you.password,
+          code: codeInput.trim(),
+        } : {
           userType: userType!,
           firstName: you.firstName.trim(),
           lastName: you.lastName.trim(),
@@ -289,7 +310,7 @@ function Register() {
                 address: biz.address.trim(),
                 contactDetails: biz.contactDetails.trim(),
                 vat: biz.vat.trim(),
-                assetHireOnly: userType === "CARRIER" && biz.assetHireOnly,
+                assetHireOnly: false,
               }
             : isFreightOwner
               ? {
@@ -325,6 +346,7 @@ function Register() {
           documents: Object.keys(docs).filter((key) => docs[key]),
         },
       });
+      if (isCarrier) return { ...created, documentUploadWarning: "" };
       try {
         const uploaded = await Promise.all(
           Object.entries(docs).map(async ([label, file]) => {
@@ -389,6 +411,11 @@ function Register() {
     e.preventDefault();
     if (!validPassword(you.password)) {
       setPwError(PASSWORD_HELP);
+      return;
+    }
+    if (isCarrier) {
+      setPwError("");
+      toOtp();
       return;
     }
     if (you.password !== you.confirm) {
@@ -473,7 +500,14 @@ function Register() {
   };
 
   // Left-panel step list.
-  const stepList = isDriver
+  const stepList = isCarrier
+    ? [
+        { key: "category", label: "Account type" },
+        { key: "you", label: "Your details" },
+        { key: "otp", label: "Verify email" },
+        { key: "done", label: "Account created" },
+      ]
+    : isDriver
     ? [
         { key: "you", label: "Your details" },
         { key: "vehicle", label: "What you drive" },
@@ -500,15 +534,17 @@ function Register() {
 
   return (
     <main className="grid min-h-screen md:grid-cols-2">
-      <section className="flex flex-col justify-center border-b border-border bg-graphite p-8 md:border-b-0 md:border-r md:p-14">
+      <section className={isCarrier ? "hidden md:flex flex-col justify-center bg-graphite p-14" : "flex flex-col justify-center border-b border-border bg-graphite p-8 md:border-b-0 md:border-r md:p-14"}>
         <BrandLogo className="mb-8 h-12 self-start" priority />
         <h1 className="max-w-md text-3xl font-extrabold leading-tight tracking-tight md:text-4xl">
           Join the network.
         </h1>
         <p className="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
           {userType === null
-            ? "Choose how you'll use TAMP. Freight owners get moving in minutes; transporters and brokers complete a short business verification."
-            : "Complete each step. Your account is created in a pending state and an administrator verifies it before you can transact."}
+            ? "Choose how you'll use TAMP. Transporters can add documents after joining."
+            : isCarrier
+              ? "Verify your email to access TAMP. Upload your documents in Profile for approval before accepting work."
+              : "Complete each step. Your account is created in a pending state and an administrator verifies it before you can transact."}
         </p>
         {userType !== null && (
           <ol className="mt-8 max-w-md space-y-2 text-xs">
@@ -526,6 +562,7 @@ function Register() {
       </section>
 
       <section className="flex flex-col justify-center p-8 md:p-14">
+        {isCarrier && <BrandLogo className="mb-6 h-9 self-center md:hidden" priority />}
         {/* Picker */}
         {userType === null && (
           <div className="mx-auto w-full max-w-sm sm:max-w-md lg:max-w-lg space-y-4">
@@ -544,7 +581,9 @@ function Register() {
                   key={u.value}
                   onClick={() => {
                     setUserType(u.value);
-                    setStep("you");
+                    setDocs({});
+                    setBiz({ ...biz, assetHireOnly: false });
+                    setStep(u.value === "CARRIER" ? "category" : "you");
                   }}
                   className="flex w-full items-center gap-3 rounded-md border border-border bg-graphite px-4 py-3 text-left hover:border-signal hover:bg-steel/30"
                 >
@@ -561,6 +600,30 @@ function Register() {
           </div>
         )}
 
+        {isCarrier && step === "category" && (
+          <div className="mx-auto w-full max-w-sm space-y-4 sm:max-w-md lg:max-w-lg">
+            <Header title="How do you operate?" badge="Transporter" onBack={() => setUserType(null)} backLabel="Change role" />
+            {(["Individual", "Company"] as const).map((kind) => {
+              const Icon = kind === "Individual" ? Truck : Briefcase;
+              return (
+                <button key={kind} type="button"
+                  onClick={() => { setCategory(kind); setStep("you"); }}
+                  className="flex w-full items-center gap-3 rounded-xl border border-border bg-graphite p-4 text-left hover:border-signal hover:bg-signal/5 focus-visible:border-signal">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-signal/15 text-signal">
+                    <Icon className="size-5" />
+                  </span>
+                  <span>
+                    <span className="block text-sm font-bold">{kind === "Individual" ? "Individual transporter" : "Transport company"}</span>
+                    <span className="block text-xs text-muted-foreground">{kind === "Individual"
+                      ? "I offer transport in my own name with a bakkie, van or truck."
+                      : "I represent a business with one or more vehicles."}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {/* 01 — You */}
         {userType !== null && step === "you" && (
           <form
@@ -568,12 +631,12 @@ function Register() {
             className="mx-auto w-full max-w-sm sm:max-w-md lg:max-w-lg space-y-4"
           >
             <Header
-              title="Your details"
-              onBack={() => setUserType(null)}
-              backLabel="Change role"
-              badge={USER_TYPES.find((u) => u.value === userType)?.label}
+              title={isCarrier ? "Create your account" : "Your details"}
+              onBack={() => isCarrier ? setStep("category") : setUserType(null)}
+              backLabel={isCarrier ? "Change account type" : "Change role"}
+              badge={isCarrier ? category : USER_TYPES.find((u) => u.value === userType)?.label}
             />
-            <div className="grid grid-cols-2 gap-3">
+            {!isCarrier && <div className="grid grid-cols-2 gap-3">
               <Field label="First name">
                 <input
                   value={you.firstName}
@@ -590,9 +653,9 @@ function Register() {
                   required
                 />
               </Field>
-            </div>
-            {isFreightOwner && (
-              <Field label="Company name *">
+            </div>}
+            {(isFreightOwner || isCompany) && (
+              <Field label={isCompany ? "Registered company name *" : "Company name *"}>
                 <input
                   value={biz.companyName}
                   onChange={(e) => setBiz({ ...biz, companyName: e.target.value })}
@@ -605,15 +668,37 @@ function Register() {
                 />
               </Field>
             )}
+            {isCompany && (
+              <>
+                <Field label="Company registration number *">
+                  <input required maxLength={100} pattern={".*\\S.*"} className={inputCls}
+                    placeholder="2019/123456/07" value={biz.registrationNumber}
+                    onChange={(e) => setBiz({ ...biz, registrationNumber: e.target.value })} />
+                </Field>
+                <Field label="Business type *">
+                  <select required className={inputCls} value={biz.businessType}
+                    onChange={(e) => setBiz({ ...biz, businessType: e.target.value })}>
+                    {BUSINESS_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
+                  </select>
+                </Field>
+              </>
+            )}
             <Field label="Email">
               <input
                 type="email"
+                autoComplete="email"
                 value={you.email}
                 onChange={(e) => setYou({ ...you, email: e.target.value })}
                 className={inputCls}
                 required
               />
             </Field>
+            {isCarrier && category === "Company" && <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={biz.assetHireOnly}
+                onChange={(e) => setBiz({ ...biz, assetHireOnly: e.target.checked })} />
+              My business hires out assets only
+            </label>}
+            {!isCarrier && <>
             <PhoneField value={you.phone} onChange={(v) => setYou({ ...you, phone: v })} />
             <Field label="Province">
               <select
@@ -628,7 +713,8 @@ function Register() {
                 ))}
               </select>
             </Field>
-            <div className="grid grid-cols-2 gap-3">
+            </>}
+            <div className={isCarrier ? "" : "grid grid-cols-2 gap-3"}>
               <Field label="Password">
                 <PasswordInput
                   value={you.password}
@@ -644,7 +730,7 @@ function Register() {
                 />
                 <PasswordMeter password={you.password} />
               </Field>
-              <Field label="Confirm password">
+              {!isCarrier && <Field label="Confirm password">
                 <PasswordInput
                   value={you.confirm}
                   onChange={(e) => {
@@ -657,7 +743,7 @@ function Register() {
                   aria-describedby={pwError ? "registration-password-error" : undefined}
                   required
                 />
-              </Field>
+              </Field>}
             </div>
             {pwError && (
               <div
@@ -681,11 +767,6 @@ function Register() {
             className="mx-auto w-full max-w-sm sm:max-w-md lg:max-w-lg space-y-4"
           >
             <Header title="Your business" onBack={() => setStep("you")} backLabel="Back" />
-            {userType === "CARRIER" && <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={biz.assetHireOnly}
-                onChange={(e) => setBiz({ ...biz, assetHireOnly: e.target.checked })} />
-              My business hires out assets only
-            </label>}
             <Field label="Company / trading name">
               <input
                 value={biz.companyName}
@@ -1027,7 +1108,7 @@ function Register() {
               disabled={codeInput.length !== 6 || register.isPending}
               className={`${btnCls} disabled:opacity-50`}
             >
-              {register.isPending ? "Submitting…" : "Verify & submit"}
+              {register.isPending ? "Submitting…" : isCarrier ? "Verify & create account" : "Verify & submit"}
             </button>
             <div className="flex items-center justify-between text-[11px]">
               <button
@@ -1066,7 +1147,9 @@ function Register() {
                 {needsReview ? "Application submitted" : "Account created"}
               </h2>
               <p className="mt-1 text-xs text-muted-foreground">
-                {isDriver
+                {isCarrier
+                  ? "Email verified. You can finish your details and upload documents later in Profile."
+                  : isDriver
                   ? "Your driver application has been submitted for verification. We'll notify you once your documents are approved and you can start accepting jobs."
                   : isBusiness
                     ? "Your business information has been submitted for verification. We'll notify you once your account has been approved."
@@ -1079,6 +1162,12 @@ function Register() {
                 </p>
               )}
             </div>
+            {isCarrier ? (
+              <div className="space-y-3">
+                <a href="/transporter" className={btnCls + " block"}>Open dashboard</a>
+                <a href="/transporter/profile" className="block text-sm font-semibold">Complete profile now</a>
+              </div>
+            ) : <>
             <Link to="/" className={btnCls + " inline-block"}>
               Back to sign in
             </Link>
@@ -1088,6 +1177,7 @@ function Register() {
             >
               View the admin verification queue
             </button>
+            </>}
           </div>
         )}
       </section>
