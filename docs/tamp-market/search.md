@@ -55,7 +55,7 @@ Apply the backend Alembic migration z67de8901f2a before release. Configure FRONT
 
 The accepted offer creates an MB reference on the private Market request. The individual owner drives the vehicle. Only one active Market job is allowed per driver, including scheduled jobs. The driver opens TAMP Market in the transporter workspace. The guest uses the original private link, which remains valid for the trip and seven days after closure.
 
-POST /api/v1/market/requests/REFERENCE/trip advances one step at a time. The sequence is BOOKED, TO_PICKUP, AT_PICKUP, LOADED, IN_TRANSIT, AT_DELIVERY and DELIVERED. The customer can cancel until LOADED. AT_DELIVERY emails a ten-minute code. Only the driver can submit the code to finish. Delivery and cancellation release the vehicle and remove the position. Customers can rate a delivered job once. The driver sees the agreed total, commission and net earnings separately.
+POST /api/v1/market/requests/REFERENCE/trip advances one step at a time. The sequence is BOOKED, TO_PICKUP, AT_PICKUP, LOADED, IN_TRANSIT, AT_DELIVERY and DELIVERED. The customer or assigned driver can cancel with a shared reason before LOADED. No cancellation fee applies. AT_DELIVERY emails a ten-minute code. Only the driver can submit the code to finish. Delivery and cancellation release the vehicle and remove the position. Customers can rate a delivered job once. The driver sees the agreed total, commission and net earnings separately.
 
 GPS requires location permission and an active driver page. Keep it visible during the trip. Background browsers and external navigation apps can interrupt updates. The customer sees the last position with a timestamp and a stale warning after 90 seconds. The route endpoint returns a driving estimate, with an approximate fallback when routing is unavailable.
 
@@ -72,3 +72,13 @@ The server snapshots PLATFORM_COMMISSION_RATE (default 0.10) per request. The Ma
 5. Customers see their payment receipt and drivers see settlement status and earnings. Historical deliveries without an invoice are excluded from the financial totals.
 
 The application records transfers only. It does not connect to a bank, charge cards, hold funds or initiate payouts. Run the Market Playwright test with PLATFORM_COMMISSION_RATE=0.10 and dummy MARKET_EFT_INSTRUCTIONS to exercise payment reporting and reconciliation.
+
+## Booking issues and refunds
+
+Either the guest using the private booking link or the assigned driver can submit one shared issue per booking. Both parties see the description and resolution. Keep bank details out of these fields. An open issue blocks payout recording. The driver can still finish delivery and finance can verify incoming payment.
+
+Finance admins review open cases under Admin → Finance, including bookings without invoices. Resolve with a note or approve a partial or full refund after payment verification and before driver payout. Approval keeps payout blocked. Check any manual holds and the latest case status before making an external transfer.
+
+After the bank completes the refund, record the exact approved amount and a unique bank reference. TAMP keeps the original invoice total and recalculates commission and driver earnings on the remaining amount at the original rate. A full refund closes settlement. For a partial refund, record only the revised net payout.
+
+The guest link remains active throughout review and pending refund, and for at least seven days after resolution. Cases raised after payout require separate follow-up for any money recovery. TAMP cannot reverse a completed bank transfer.

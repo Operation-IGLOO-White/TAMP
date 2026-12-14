@@ -25,7 +25,7 @@ const CANCELLATION_REASONS = [
   { value: "OTHER", label: "Other reason" },
 ] as const;
 
-export function IncidentDialog({ loadId, truckId, truckLabel, open, onClose, initialMode = "incident", cancellationScope = "shipment", cancelOnly = false }: { loadId: string; truckId?: string; truckLabel?: string; open: boolean; onClose: () => void; initialMode?: "incident" | "cancel"; cancellationScope?: "shipment" | "contract"; cancelOnly?: boolean }) {
+export function IncidentDialog({ loadId, truckId, truckLabel, open, onClose, initialMode = "incident", cancellationScope = "shipment", cancelOnly = false, allowCancellation = true }: { loadId: string; truckId?: string; truckLabel?: string; open: boolean; onClose: () => void; initialMode?: "incident" | "cancel"; cancellationScope?: "shipment" | "contract"; cancelOnly?: boolean; allowCancellation?: boolean }) {
   const { reportIncident, cancelTrip } = useTamp();
   const [kind, setKind] = useState<OperationalIncidentKind>("DELAY");
   const [description, setDescription] = useState("");
@@ -89,7 +89,7 @@ export function IncidentDialog({ loadId, truckId, truckLabel, open, onClose, ini
           {cancelling && <p className="rounded-lg border border-danger/30 bg-danger/10 p-3 text-xs text-danger">{truckId ? "Only this truck allocation will be cancelled. The shipment remains active and the missing fleet slot reopens for matching." : cancellationScope === "contract" ? "This cancels the full contract and every truck allocation, including allocations still awaiting transporter confirmation. All vehicles that have not collected cargo are released for other work." : "Cancelling as the Freight Owner cancels every active trip for this shipment."} {!truckId && cancellationScope === "contract" ? "This action cannot be undone." : "Before pickup, reserved vehicles are released. After cargo is loaded, the affected vehicle is taken offline for operational review."}</p>}
         </div>
         <div className="flex items-center justify-between border-t border-border p-4">
-          {cancelOnly ? <span /> : <button onClick={() => setCancelling((v) => !v)} className="text-xs font-bold text-danger">{cancelling ? "Report an issue instead" : "Cancel this trip"}</button>}
+          {cancelOnly || !allowCancellation ? <span /> : <button onClick={() => setCancelling((v) => !v)} className="text-xs font-bold text-danger">{cancelling ? "Report an issue instead" : "Cancel this trip"}</button>}
           <button disabled={busy || (!cancelling && description.trim().length < 5) || (cancelling && cancelReason === "OTHER" && description.trim().length < 5)} onClick={() => void submit()} className={`rounded-lg px-5 py-2.5 text-xs font-black uppercase disabled:opacity-40 ${cancelling ? "bg-danger text-white" : "bg-signal text-signal-foreground"}`}>{busy ? "Submitting…" : cancelling ? cancellationScope === "contract" && !truckId ? "Cancel full contract" : "Confirm cancellation" : "Submit report"}</button>
         </div>
       </div>

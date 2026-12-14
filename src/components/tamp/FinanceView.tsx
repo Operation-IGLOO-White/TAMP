@@ -350,7 +350,7 @@ function InvoiceDetail({
   const owner = parties.find((item) => item.id === invoice.ownerId);
   const carrier = parties.find((item) => item.id === invoice.carrierId);
   return (
-    <div className="space-y-5">
+    <div className="freight-invoice space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">

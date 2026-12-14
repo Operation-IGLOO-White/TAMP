@@ -54,10 +54,10 @@ export function suggestionCount(loadId: string, matches: Match[]): number {
 }
 
 /** A simple mock ETA: pickup-window start plus a road-time estimate (70 km/h). */
-export function estimateEta(load: Load, trip: Trip): Date {
+export function estimateEta(load: Load, trip: Trip, start = Date.now()): Date {
   if (trip.etaAt) return new Date(trip.etaAt);
   const remainingKm = load.distanceKm * (1 - trip.progressPct / 100);
-  return new Date(Date.now() + (remainingKm / 70) * 36e5);
+  return new Date(start + (remainingKm / 70) * 36e5);
 }
 
 export function tripDisputed(trip: Trip, disputes: Dispute[]): boolean {

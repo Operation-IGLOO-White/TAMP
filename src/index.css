@@ -501,3 +501,46 @@
 
 /* Preserve the supplied logo artwork on every surface. */
 .brand-logo-base,.dark .brand-logo-base,.brand-logo-dark-surface .brand-logo-base{filter:none;background:transparent;border-radius:0;}
+
+@media print {
+  /* Keep the selected invoice in normal flow so long invoices can paginate. */
+  body:has(.freight-invoice) > :not(:has(.freight-invoice), .freight-invoice),
+  body :has(.freight-invoice) > :not(:has(.freight-invoice), .freight-invoice),
+  .freight-invoice button {
+    display: none !important;
+  }
+
+  html:has(.freight-invoice),
+  body:has(.freight-invoice),
+  body :has(.freight-invoice) {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    background: white !important;
+    box-shadow: none !important;
+  }
+
+  .freight-invoice,
+  .freight-invoice * {
+    color: black !important;
+    background: white !important;
+    box-shadow: none !important;
+    overflow-wrap: anywhere;
+  }
+
+  .freight-invoice .app-surface {
+    overflow: visible !important;
+  }
+
+  .freight-invoice .flex,
+  .freight-invoice .grid {
+    break-inside: avoid;
+  }
+}

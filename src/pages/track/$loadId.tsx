@@ -5,7 +5,7 @@ import { CheckCircle2, Circle, PackageCheck, Truck } from "lucide-react";
 import { LaneRail } from "@/components/tamp/LaneRail";
 import { BrandLogo } from "@/components/tamp/BrandLogo";
 import { estimateEta } from "@/lib/tamp-dashboard";
-import { activeMatchForLoad, tripForMatch } from "@/lib/tamp-selectors";
+import { activeMatchForLoad } from "@/lib/tamp-selectors";
 import { useQuery } from "@tanstack/react-query";
 import { trpc } from "@/lib/trpc";
 import type { LoadedSnapshot } from "@/fns/snapshot";
@@ -34,24 +34,28 @@ const STATUS_HEADLINE: Record<string, string> = {
   COMPLETED: "Delivered",
 };
 
+type TrackingView = Pick<LoadedSnapshot, "loads" | "matches"> & {
+  trips: (Trip & { hasLivePosition?: boolean })[];
+  vehicle?: {
+    companyName: string | null;
+    registration: string | null;
+    make: string | null;
+    model: string | null;
+    bodyType: string | null;
+  } | null;
+};
+
 function TrackPage() {
   const { loadId } = useParams<{ loadId: string }>();
   const { data, isPending, isError } = useQuery({
     queryKey: ["public-tracking", loadId],
-    queryFn: () =>
-      trpc.query<Pick<LoadedSnapshot, "loads" | "trucks" | "parties" | "matches" | "trips">>(
-        "tracking.view",
-        { token: loadId },
-      ),
+    queryFn: () => trpc.query<TrackingView>("tracking.view", { token: loadId }),
     enabled: !!loadId,
     retry: false,
     refetchInterval: 30000,
   });
-  const { loads = [], trucks = [], parties = [], matches = [], trips = [] } = data ?? {};
-  if (isPending)
-    return (
-      <LoadingIndicator />
-    );
+  const { loads = [], vehicle, matches = [], trips = [] } = data ?? {};
+  if (isPending) return <LoadingIndicator />;
   if (isError)
     return (
       <main className="p-8">
@@ -62,10 +66,9 @@ function TrackPage() {
 
   const load = loads[0];
   const match = load ? activeMatchForLoad(load.id, matches) : undefined;
-  const trip = tripForMatch(match?.id, trips);
-  const truck = trucks.find((t) => t.id === match?.truckPostingId);
-  const operator = truck ? parties.find((p) => p.id === truck.transporterId) : undefined;
-
+  const trip = match && trips.find((item) => item.matchId === match.id);
+  const model = [vehicle?.make, vehicle?.model].filter(Boolean).join(" ");
+  const body = vehicle?.bodyType?.replaceAll("_", " ").toLowerCase();
   return (
     <main className="min-h-screen bg-background">
       <header className="border-b border-border bg-graphite">
@@ -134,7 +137,7 @@ function TrackPage() {
                   destination={load.destination}
                   distanceKm={load.distanceKm}
                   progressPct={trip.progressPct}
-                  simulated={!trip.livePosition}
+                  simulated={!(trip.hasLivePosition ?? trip.livePosition)}
                 />
               </div>
             </div>
@@ -147,11 +150,16 @@ function TrackPage() {
               <Timeline trip={trip} />
             </div>
 
-            {/* Carrier (no commercials) */}
-            <div className="mt-6 grid grid-cols-2 gap-4">
-              <Fact label="Carrier" value={operator?.companyName ?? "—"} />
-              <Fact label="Vehicle" value={truck ? truck.registration : "—"} />
-            </div>
+            {vehicle && (
+              <div className="mt-6 grid grid-cols-2 gap-4">
+                {vehicle.companyName && <Fact label="Carrier" value={vehicle.companyName} />}
+                {model && <Fact label="Vehicle" value={model} />}
+                {vehicle.registration && <Fact label="Registration" value={vehicle.registration} />}
+                {body && (
+                  <Fact label="Vehicle type" value={body.charAt(0).toUpperCase() + body.slice(1)} />
+                )}
+              </div>
+            )}
           </>
         )}
 
@@ -233,7 +241,7 @@ function Fact({ label, value }: { label: string; value: string }) {
       <div className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
         {label}
       </div>
-      <div className="mt-0.5 text-sm font-semibold">{value}</div>
+      <div className="mt-0.5 break-words text-sm font-semibold">{value}</div>
     </div>
   );
 }

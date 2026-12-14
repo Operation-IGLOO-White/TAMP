@@ -1,4 +1,4 @@
-import { MarketBill } from "./MarketFinance";
+import { MarketBill, IssuePanel } from "./MarketFinance";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import L from "leaflet";
@@ -193,6 +193,7 @@ export function MarketJob(props: Props) {
   const [error, setError] = useState("");
   const [gps, setGps] = useState("");
   const [code, setCode] = useState("");
+  const [reason, setReason] = useState("");
   const [cancel, setCancel] = useState(false);
   const [resent, setResent] = useState(false);
   const sharing = !token && active && index > 0;
@@ -232,7 +233,16 @@ export function MarketJob(props: Props) {
     setBusy(true);
     setError("");
     try {
-      await marketApi(path, { action, rating, ...(action === "DELIVERED" ? { code } : {}) }, token);
+      await marketApi(
+        path,
+        {
+          action,
+          rating,
+          reason: action === "CANCELLED" ? reason : undefined,
+          ...(action === "DELIVERED" ? { code } : {}),
+        },
+        token,
+      );
       if (action === "RESEND") setResent(true);
     } catch (e) {
       setError((e as Error).message);
@@ -270,6 +280,12 @@ export function MarketJob(props: Props) {
           Call {token ? "driver" : "customer"} · {job.contact}
         </a>
       )}
+      {job.cancellation && (
+        <p className="break-words">
+          Cancelled by {job.cancellation.by} · {job.cancellation.reason}
+        </p>
+      )}
+      <IssuePanel issue={job.case} token={token} refId={quote.id} refresh={refresh} />
       {job.invoice && (
         <MarketBill invoice={job.invoice} token={token} refId={quote.id} refresh={refresh} />
       )}
@@ -330,12 +346,22 @@ export function MarketJob(props: Props) {
             </button>
           </>
         )}
-        {token &&
-          active &&
+        {active &&
           index < 3 &&
           (cancel ? (
             <div className="flex flex-wrap gap-4">
-              <button className="font-bold text-danger" onClick={() => send("CANCELLED")}>
+              <input
+                className="w-full rounded-lg border border-border bg-background p-3"
+                placeholder="Cancellation reason (shared with both parties)"
+                maxLength={300}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+              <button
+                disabled={reason.trim().length < 3}
+                className="font-bold text-danger disabled:opacity-50"
+                onClick={() => send("CANCELLED")}
+              >
                 Confirm cancellation
               </button>
               <button onClick={() => setCancel(false)}>Keep booking</button>

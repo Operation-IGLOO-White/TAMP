@@ -60,6 +60,7 @@ export default function MessagesPage() {
                 item.id === requestedConversationId || item.tripId === requestedTripId,
             );
             if (requested) return requested.id;
+            if (requestedTripId || requestedConversationId) return null;
             return window.matchMedia("(min-width: 1024px)").matches
               ? (items[0]?.id ?? null)
               : null;

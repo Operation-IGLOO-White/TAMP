@@ -10,7 +10,8 @@ export type Listing = {
 export type Point = { lat: number; lng: number };
 export type Invoice = {
   id: string;
-  status: "ISSUED" | "PAID" | "SETTLED";
+  status: "ISSUED" | "PAID" | "SETTLED" | "REFUNDED";
+  refunded?: number;
   total: number;
   issuedAt: string;
   dueAt: string;
@@ -23,7 +24,18 @@ export type Invoice = {
   fee?: number;
   net?: number;
 };
+export type MarketIssue = {
+  id: string;
+  by: string;
+  reason: string;
+  status: "OPEN" | "RESOLVED" | "REFUND_PENDING" | "REFUNDED";
+  note?: string;
+  amount?: number;
+  at: string;
+};
 export type Booking = {
+  case?: MarketIssue;
+  cancellation?: { by: string; reason: string };
   invoice?: Invoice | null;
   id: string;
   name: string;

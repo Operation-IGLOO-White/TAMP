@@ -1,3 +1,4 @@
+import { arrivalLabel, delivered, driverLabel, driverReady, openTrip } from "@/lib/allocation-display";
 import { ReturnLoadReservations } from "@/components/tamp/ReturnLoadReservations";
 import { SharedShipmentHistory } from "@/components/tamp/SharedJourneyViews";
 import { useSharedJourneys } from "@/fns/shared-journeys";
@@ -251,7 +252,7 @@ function LoadDetail() {
           truck: allocationTruck,
           trip: allocationTrip,
           assignment,
-          driver: parties.find((candidate) => candidate.id === assignment?.driverId),
+          driver: parties.find((candidate) => candidate.id === (allocationTrip?.assignedDriverId ?? assignment?.driverId)),
           proof: allocationTrip
             ? proofs.find((candidate) => candidate.tripId === allocationTrip.id && (candidate.kind ?? "DELIVERY") === "DELIVERY")
             : undefined,
@@ -267,8 +268,8 @@ function LoadDetail() {
       (item) => !item.trip || item.trip.status !== "CANCELLED",
     );
     const awaitingAllocations = liveAllocations.filter((item) => item.match.status === "ACCEPTED");
-    const deliveredAllocations = liveAllocations.filter((item) => item.trip && ["DELIVERED", "COMPLETED"].includes(item.trip.status));
-    const driverReadyAllocations = liveAllocations.filter((item) => item.assignment?.status === "ACCEPTED");
+    const deliveredAllocations = liveAllocations.filter((item) => delivered(item.trip));
+    const driverReadyAllocations = liveAllocations.filter((item) => driverReady(item.trip, item.assignment?.status));
     const exceptionAllocations = liveAllocations.filter((item) => item.incidents.length || ["DELAYED", "ACTION_REQUIRED"].includes(item.trip?.operationalStatus ?? ""));
     const shipmentCancelled = load.status === "CANCELLED";
     const outstandingAllocations = shipmentCancelled ? 0 : Math.max(0, requiredAllocations - liveAllocations.length);
@@ -276,6 +277,7 @@ function LoadDetail() {
     const contractCanBeCancelled =
       canCancelTrips &&
       !(match?.returnReservationId && !trip) &&
+      deliveredAllocations.length === 0 &&
       allocations.length > 0 &&
       !["COMPLETED", "CLOSED", "CANCELLED"].includes(load.status);
     const allocatedTruckIds = new Set(allocations.map((item) => item.match.truckPostingId));
@@ -329,7 +331,7 @@ function LoadDetail() {
                   />
                 )}
                 <MobileAction icon={History} label="Audit history" onClick={() => scrollToSection("load-audit-history", setMobileMenuOpen)} />
-                {trip && (
+                {openTrip(trip) && canReportIncidents && (
                   <MobileAction
                     icon={Flag}
                     label="Report an issue"
@@ -430,7 +432,7 @@ function LoadDetail() {
                 <div className="divide-y divide-border">
                   {allocations.map((allocation) => {
                     const allocationTruck = allocation.truck!;
-                    const closed = allocation.trip && ["COMPLETED", "CANCELLED"].includes(allocation.trip.status);
+                    const closed = !openTrip(allocation.trip);
                     const cancelled = allocation.trip?.status === "CANCELLED";
                     return (
                       <div key={allocation.match.id} role="button" tabIndex={0} onClick={() => setSelectedAllocationMatchId(allocation.match.id)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") setSelectedAllocationMatchId(allocation.match.id); }} className={`flex cursor-pointer flex-col gap-3 p-3 transition hover:bg-signal/5 sm:flex-row sm:items-center ${match?.id === allocation.match.id ? "bg-signal/10 ring-1 ring-inset ring-signal/40" : ""} ${cancelled ? "bg-danger/5 opacity-70" : ""}`}>
@@ -440,12 +442,12 @@ function LoadDetail() {
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-sm font-black">{maskRegistration(allocationTruck.registration)}</span><span className={`rounded px-2 py-1 text-[9px] font-black uppercase ${cancelled ? "bg-danger/10 text-danger" : allocation.match.status === "ACCEPTED" ? "bg-signal/15 text-signal" : "bg-positive/10 text-positive"}`}>{cancelled ? (shipmentCancelled ? "Cancelled" : "Cancelled · replacement needed") : (allocation.trip?.status ?? allocation.match.status).replaceAll("_", " ")}</span></div>
                           <p className="mt-1 text-xs font-semibold">{allocation.carrier?.companyName ?? allocation.carrier?.contactName ?? "Transporter"}</p>
-                          <p className="text-[10px] text-muted-foreground">{allocationTruck.bodyType.replaceAll("_", " ")} · {allocationTruck.payloadCapacityKg.toLocaleString("en-ZA")} kg · {allocation.driver?.contactName ?? (allocation.assignment?.status === "OFFERED" ? "Driver response pending" : "Needs a driver")}</p>
+                          <p className="text-[10px] text-muted-foreground">{allocationTruck.bodyType.replaceAll("_", " ")} · {allocationTruck.payloadCapacityKg.toLocaleString("en-ZA")} kg · {driverLabel(allocation.trip, allocation.assignment?.status, allocation.driver?.contactName)}</p>
                           {allocation.trip && (
                             <div className="mt-2 flex flex-wrap items-center gap-2 text-[9px] font-semibold uppercase text-muted-foreground">
                               <span>{allocation.trip.progressPct}% complete</span>
                               <span>·</span>
-                              <span>{allocation.trip.etaAt ? `ETA ${new Date(allocation.trip.etaAt).toLocaleString("en-ZA", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}` : "ETA pending"}</span>
+                              <span>{arrivalLabel(load, allocation.trip)}</span>
                               <span>·</span>
                               <span>{allocation.trip.livePosition?.updatedAt || allocation.trip.simulatedPosition?.updatedAt ? `GPS ${gpsAge(allocation.trip.livePosition?.updatedAt ?? allocation.trip.simulatedPosition?.updatedAt)}` : "GPS unavailable"}</span>
                             </div>
@@ -453,7 +455,7 @@ function LoadDetail() {
                           {allocation.incidents.length > 0 && <p className="mt-2 inline-flex rounded-full bg-danger/10 px-2 py-1 text-[9px] font-black uppercase text-danger">{allocation.incidents.length} active {allocation.incidents.length === 1 ? "exception" : "exceptions"} · {allocation.incidents[0]!.kind.replaceAll("_", " ")}</p>}
                           {allocation.trip && ["DELIVERED", "COMPLETED"].includes(allocation.trip.status) && <p className={`mt-2 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[9px] font-black uppercase ${allocation.proof ? "bg-positive/10 text-positive" : "bg-warning/10 text-warning"}`}><BadgeCheck className="size-3" />{allocation.proof ? `POD received · ${allocation.proof.recipientName}` : "POD required before settlement"}</p>}
                         </div>
-                        {canCancelTrips && allocation.trip && !closed && (
+                        {canCancelTrips && !["COMPLETED", "CLOSED", "CANCELLED"].includes(load.status) && allocation.trip && !closed && (
                           <button
                             type="button"
                             onClick={(event) => {
@@ -675,7 +677,8 @@ function LoadDetail() {
         <IncidentDialog
           loadId={load.id}
           {...(allocationCancellation ? { truckId: allocationCancellation.truckId, truckLabel: allocationCancellation.label } : {})}
-          open={issueOpen}
+          open={issueOpen && (allocationCancellation ? liveAllocations.some(item => item.match.truckPostingId === allocationCancellation.truckId && openTrip(item.trip)) : issueMode === "cancel" ? contractCanBeCancelled : openTrip(trip))}
+          allowCancellation={allocationCancellation ? canCancelTrips : contractCanBeCancelled}
           initialMode={issueMode}
           cancellationScope={!allocationCancellation && allocations.length > 1 ? "contract" : "shipment"}
           cancelOnly={!allocationCancellation && issueMode === "cancel" && !trip}

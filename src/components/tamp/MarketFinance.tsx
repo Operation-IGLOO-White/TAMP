@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { marketApi, type Invoice, type Quote } from "@/lib/market-quotes";
+import { marketApi, type MarketIssue, type Invoice, type Quote } from "@/lib/market-quotes";
 
 type Ledger = Invoice & {
   ref: string;
@@ -8,6 +8,7 @@ type Ledger = Invoice & {
   driver: string;
   driverId: string;
   registration: string;
+  case?: MarketIssue;
   hold?: string;
   net: number;
   fee: number;
@@ -109,13 +110,15 @@ export function MarketBill({
           <p>Platform commission · {money(v.fee ?? 0)}</p>
           <p className="font-bold">Net earnings · {money(v.net ?? 0)}</p>
           <p>
-            {v.held
-              ? "Settlement on hold"
-              : v.paidOutAt
-                ? "Payout recorded " + date(v.paidOutAt)
-                : v.paidAt
-                  ? "Awaiting driver payout"
-                  : "Awaiting payment confirmation"}
+            {v.status === "REFUNDED"
+              ? "Fully refunded"
+              : v.held
+                ? "Settlement on hold"
+                : v.paidOutAt
+                  ? "Payout recorded " + date(v.paidOutAt)
+                  : v.paidAt
+                    ? "Awaiting driver payout"
+                    : "Awaiting payment confirmation"}
           </p>
         </>
       )}
@@ -169,14 +172,19 @@ function Reconcile({ invoice: v }: { invoice: Ledger }) {
   const options = v.hold
     ? [["RELEASE_HOLD", "Remove hold"]]
     : [
-        paid
-          ? ["RELEASE_PAYOUT", "Record completed payout"]
-          : ["RECORD_PAYMENT", "Confirm payment received"],
+        ...(v.case?.status === "REFUND_PENDING"
+          ? [["RECORD_REFUND", "Record completed refund"]]
+          : !paid
+            ? [["RECORD_PAYMENT", "Confirm payment received"]]
+            : v.case?.status === "OPEN"
+              ? []
+              : [["RELEASE_PAYOUT", "Record completed payout"]]),
         ["HOLD", "Place on hold"],
         ...(v.reported && !paid ? [["REJECT_REPORT", "Reject reported reference"]] : []),
       ];
   const [action, setAction] = useState(options[0]![0]!);
-  const transfer = action === "RECORD_PAYMENT" || action === "RELEASE_PAYOUT";
+  const transfer =
+    action === "RECORD_REFUND" || action === "RECORD_PAYMENT" || action === "RELEASE_PAYOUT";
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
@@ -194,6 +202,7 @@ function Reconcile({ invoice: v }: { invoice: Ledger }) {
       setError((e as Error).message);
     } finally {
       await client.invalidateQueries({ queryKey: ["market-finance"] });
+      await client.invalidateQueries({ queryKey: ["market-cases"] });
       lock(false);
     }
   }
@@ -219,7 +228,10 @@ function Reconcile({ invoice: v }: { invoice: Ledger }) {
           </span>
         </p>
       ))}
-      {v.status !== "SETTLED" && (
+      {v.case?.status === "OPEN" && <p>Payout blocked during review.</p>}
+      {v.case?.status === "REFUND_PENDING" && <p>Approved refund · {money(v.case.amount!)}</p>}
+      {v.refunded != null && <p>Refunded · {money(v.refunded)}</p>}
+      {v.status !== "REFUNDED" && v.status !== "SETTLED" && (
         <form onSubmit={submit}>
           <fieldset disabled={busy} className="min-w-0 space-y-3">
             <label>
@@ -235,8 +247,13 @@ function Reconcile({ invoice: v }: { invoice: Ledger }) {
             {transfer && (
               <>
                 <p>
-                  Verify the completed {paid ? "driver payout" : "incoming payment"} against your
-                  bank statement first. This records the transfer only.
+                  Verify the completed{" "}
+                  {action === "RECORD_REFUND"
+                    ? "customer refund"
+                    : paid
+                      ? "driver payout"
+                      : "incoming payment"}{" "}
+                  against your bank statement first. This records the transfer only.
                 </p>
                 <label>
                   Verified amount (R)
@@ -285,6 +302,7 @@ export function MarketFinance() {
   const invoices = ledger.data ?? [];
   return (
     <section className="space-y-3">
+      <CaseQueue />
       <h2 className="text-base font-black">Market payments and driver settlements</h2>
       {ledger.isError ? (
         <p role="alert">{ledger.error.message}</p>
@@ -309,10 +327,170 @@ export function MarketFinance() {
                 .includes(filter.toLowerCase()),
             )
             .map((i) => (
-              <Reconcile key={i.ref + i.events.length} invoice={i} />
+              <Reconcile key={i.ref + i.events.length + i.case?.status} invoice={i} />
             ))}
         </>
       )}
+    </section>
+  );
+}
+
+type Review = {
+  ref: string;
+  booking: string;
+  driver: string;
+  stage: string;
+  case: MarketIssue;
+  invoice: Invoice | null;
+};
+function CaseQueue() {
+  const client = useQueryClient();
+  const cases = useQuery({
+    queryKey: ["market-cases"],
+    queryFn: () => marketApi<Review[]>("cases"),
+    refetchInterval: 30000,
+  });
+  async function refresh() {
+    await Promise.all(
+      ["market-finance", "market-cases"].map((key) =>
+        client.invalidateQueries({ queryKey: [key] }),
+      ),
+    );
+  }
+  if (cases.isError) return <p role="alert">{cases.error.message}</p>;
+  return (
+    <section className="space-y-3">
+      <h2 className="font-bold">Open booking issues · {cases.data?.length ?? "…"}</h2>
+      {cases.data?.map((row) => (
+        <IssuePanel
+          key={row.case.id}
+          review={row}
+          issue={row.case}
+          refId={row.ref}
+          refresh={refresh}
+        />
+      ))}
+    </section>
+  );
+}
+
+export function IssuePanel({
+  issue,
+  token,
+  refId,
+  refresh,
+  review,
+}: {
+  issue: MarketIssue | undefined;
+  token?: string | undefined;
+  refId: string;
+  refresh: () => Promise<unknown>;
+  review?: Review;
+}) {
+  const [busy, lock] = useState(false);
+  const [error, setError] = useState("");
+  const [refund, setRefund] = useState(false);
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    lock(true);
+    setError("");
+    const data = new FormData(e.currentTarget);
+    try {
+      if (review)
+        await marketApi("cases/" + refId, {
+          id: review.case.id,
+          note: data.get("message"),
+          amount: refund ? Math.round(Number(data.get("amount")) * 100) : 0,
+        });
+      else await marketApi("requests/" + refId + "/case", { reason: data.get("message") }, token);
+      await refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      lock(false);
+    }
+  }
+  const form = (
+    <form onSubmit={submit}>
+      <fieldset disabled={busy} className="space-y-3 py-2">
+        <label>
+          {review
+            ? "Resolution shared with both parties"
+            : "Describe the issue for the other party and TAMP"}
+          <textarea className={input} name="message" minLength={3} maxLength={600} required />
+        </label>
+        {review &&
+          (review.invoice?.status === "PAID" ? (
+            <>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={refund}
+                  onChange={(e) => setRefund(e.target.checked)}
+                />{" "}
+                Approve a refund up to {money(review.invoice.total)}
+              </label>
+              {refund && (
+                <label>
+                  Refund amount (R)
+                  <input
+                    type="number"
+                    step=".01"
+                    required
+                    min=".01"
+                    max={review.invoice.total / 100}
+                    name="amount"
+                    className={input}
+                  />
+                  Record the bank transfer separately after payment.
+                </label>
+              )}
+            </>
+          ) : (
+            <p>Refunds require verified payment before driver payout.</p>
+          ))}
+        {!review && (
+          <p>
+            One report per booking. Leave out bank details. Reporting pauses any pending payout and
+            keeps the trip active.
+          </p>
+        )}
+        <button className={button}>
+          {busy
+            ? "Saving…"
+            : review
+              ? refund
+                ? "Approve refund"
+                : "Resolve without refund"
+              : "Submit issue"}
+        </button>
+        {error && <p role="alert">{error}</p>}
+      </fieldset>
+    </form>
+  );
+  if (!issue)
+    return (
+      <details>
+        <summary className="cursor-pointer text-sm font-semibold">Report a booking issue</summary>
+        {form}
+      </details>
+    );
+  return (
+    <section className={box}>
+      {review && (
+        <p>
+          {review.driver} · {review.booking} · {label(review.stage)}
+        </p>
+      )}
+      <h3 className="font-bold">
+        Booking issue · {label(issue.status)} {issue.amount ? money(issue.amount) : ""}
+      </h3>
+      <p className="break-words">
+        {issue.by} · {date(issue.at)} · {issue.reason}
+      </p>
+      {issue.note && <p className="break-words">TAMP · {issue.note}</p>}
+      {review && form}
     </section>
   );
 }

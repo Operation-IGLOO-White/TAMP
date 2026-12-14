@@ -128,6 +128,10 @@ test("guest can compare local vehicles, then edit the same move", async ({ page,
     await page.getByText("Report payment", { exact: true }).click();
     await expect(page.getByText(/Awaiting bank verification/)).toBeVisible();
   }
+  await page.getByText("Report a booking issue").click();
+  await page.getByLabel(/Describe the issue/).fill("Damaged box " + seed);
+  await page.getByRole("button", { name: "Submit issue" }).click();
+  await expect(page.getByText(/Booking issue · open/)).toBeVisible();
   const admin = await browser.newPage();
   await admin.goto("/login");
   await admin.getByPlaceholder("Enter your email address").fill("finance-" + seed + "@example.com");
@@ -139,15 +143,25 @@ test("guest can compare local vehicles, then edit the same move", async ({ page,
   const bill = admin.locator("details").filter({ hasText: invoice });
   for (const [amount, status] of [
     ["500", "paid"],
-    ["450", "settled"],
+    ["100", "paid"],
+    ["360", "settled"],
   ] as const) {
+    if (amount === "100") {
+      await admin.getByLabel(/Resolution shared/).fill("Partial refund for damage");
+      await admin.getByLabel(/Approve a refund up to/).check();
+      await admin.getByLabel(/Refund amount/).fill("100");
+      await admin.getByRole("button", { name: "Approve refund" }).click();
+      await expect(bill.getByText(/Approved refund/)).toBeAttached();
+    }
     await bill.locator("summary").click();
     await bill.getByLabel("Verified amount (R)").fill(amount);
     await bill.getByLabel("Unique bank reference").fill(seed + amount);
     await bill.getByText("Save record").click();
     await expect(bill.locator("summary")).toContainText(status);
+    if (amount === "100") await expect(bill.getByText(/Refunded ·/)).toBeAttached();
   }
   await page.reload();
+  await expect(page.getByText(/Booking issue · refunded/)).toBeVisible();
   await expect(page.getByText("Payment receipt", { exact: true })).toBeVisible();
   await carrier.reload();
   await expect(carrier.getByText(/Payout recorded/)).toBeVisible();

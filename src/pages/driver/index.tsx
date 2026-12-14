@@ -1,4 +1,4 @@
-import { driverJobState } from "@/lib/driver-jobs";
+import { canDriveTrip, driverJobState } from "@/lib/driver-jobs";
 import { hasStartedNavigation } from "@/lib/navigation";
 import { UpcomingConfirmedWaybills, UpcomingReturnJobs } from "@/components/tamp/UpcomingReturnJobs";
 import { SharedDriverJobs } from "@/components/tamp/SharedJourneyViews";
@@ -26,7 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { CharterDriverJobs } from "@/components/tamp/CharterDriverJobs";
 import { AppShell } from "@/components/tamp/AppShell";
 import { Avatar } from "@/components/tamp/Avatar";
@@ -46,6 +46,7 @@ import {
 import { toast } from "sonner";
 
 interface Job {
+  canDrive: boolean;
   trip: Trip;
   load: Load;
   truck: TruckPosting;
@@ -127,7 +128,7 @@ function DriverJobs() {
   // Advance the trip a step. Starting it (from scheduled) also activates the
   // in-app destination navigation; delivering first captures proof of delivery.
   const runTripAction = async (job: Job, proof?: Parameters<typeof advanceTrip>[1]) => {
-    if (tripActionLock.current || !NEXT_STEP[job.trip.status]) return false;
+    if (!jobs.some(current => current.trip.id === job.trip.id && current.canDrive && current.trip.status === job.trip.status) || tripActionLock.current || !NEXT_STEP[job.trip.status]) return false;
     tripActionLock.current = { id: job.trip.id, status: job.trip.status };
     setTripBusy(job.trip.id);
     const saved = await advanceTrip(job.load.id, proof, job.trip.id);
@@ -139,7 +140,7 @@ function DriverJobs() {
     return saved;
   };
   const advance = async (job: Job) => {
-    if (tripActionLock.current) return;
+    if (!job.canDrive || tripActionLock.current) return;
     if (job.trip.status === "AT_PICKUP" || job.trip.status === "AT_DROPOFF") {
       setPodJob(job);
       return;
@@ -225,7 +226,8 @@ function DriverJobs() {
           const load = loads.find((l) => l.id === match?.loadId);
           if (!load || load.status === "CANCELLED") return null;
           const owner = parties.find((p) => p.id === load.ownerId);
-          return { trip, load, truck, owner } satisfies Job;
+          const canDrive = canDriveTrip(trip, truck, latestDispatchByTrip.get(trip.id), {id: me.id, role: me.role});
+          return { trip, load, truck, owner, canDrive };
         })
         .filter((j): j is Job => j !== null)
         // Active jobs first, then most recent.
@@ -273,14 +275,14 @@ function DriverJobs() {
     }
   };
   const activeTripIds = useMemo(
-    () => jobs.filter((job) => isActiveTrip(job.trip.status)).map((job) => job.trip.id),
+    () => jobs.filter((job) => job.canDrive && isActiveTrip(job.trip.status)).map((job) => job.trip.id),
     [jobs],
   );
   const locationSharing = useDriverLocationSharing(activeTripIds);
 
   useEffect(() => {
     if (searchParams.get("navigate") !== "1" || mapJob) return;
-    const target = jobs.find((job) => isActiveTrip(job.trip.status));
+    const target = jobs.find((job) => job.canDrive && isActiveTrip(job.trip.status)) ?? jobs.find((job) => isActiveTrip(job.trip.status));
     if (!target) return;
     setMapJob(target);
     setMapNav(true);
@@ -587,7 +589,7 @@ function DriverJobs() {
 
       <IncidentDialog
         loadId={incidentLoadId ?? ""}
-        open={incidentLoadId !== null}
+        open={jobs.some(job => job.canDrive && job.load.id === incidentLoadId)}
         onClose={() => setIncidentLoadId(null)}
       />
 
@@ -596,6 +598,7 @@ function DriverJobs() {
         (() => {
           // Follow the live trip so navigation updates as the trip advances.
           const live = jobs.find((j) => j.trip.id === mapJob.trip.id) ?? mapJob;
+          const navigating = mapNav && live.canDrive;
           const currentStop = live.load.stops?.[
             Math.min(live.trip.currentStopIndex ?? 0, Math.max(0, (live.load.stops?.length ?? 1) - 1))
           ]?.place;
@@ -607,7 +610,7 @@ function DriverJobs() {
               className="fixed inset-0 z-[900] flex h-[100dvh] flex-col bg-black/60 p-0 sm:p-6"
               role="dialog"
               aria-modal="true"
-              aria-label={mapNav ? "Driver navigation" : "Trip route map"}
+              aria-label={navigating ? "Driver navigation" : "Trip route map"}
             >
               <div
                 className="mx-auto flex h-full w-full max-w-4xl flex-col overflow-hidden border-border bg-graphite shadow-2xl sm:rounded-2xl sm:border"
@@ -616,16 +619,16 @@ function DriverJobs() {
                 <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                   <div className="min-w-0">
                     <div className="truncate text-sm font-bold uppercase">
-                      {mapNav
+                      {navigating
                         ? "Navigation"
                         : `${live.load.origin.label} → ${live.load.destination.label}`}
                     </div>
                     <div className="font-mono text-[11px] text-muted-foreground">
-                      {live.trip.id} · {mapNav ? "in-app navigation" : "live route"}
+                      {live.trip.id} · {navigating ? "in-app navigation" : "live route"}
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
-                    {mapNav && hasStartedNavigation(live.trip.status) && (
+                    {navigating && hasStartedNavigation(live.trip.status) && (
                       <>
                         <button type="button" onClick={() => openExternalNavigation("waze", externalDestination, locationSharing.position)} className="rounded-lg border border-border px-2.5 py-1.5 text-[10px] font-bold uppercase text-foreground hover:border-signal">
                           Waze
@@ -646,12 +649,12 @@ function DriverJobs() {
                   </div>
                 </div>
                 <div className="relative min-h-0 flex-1 overflow-hidden">
-                  {mapNav ? (
+                  {navigating ? (
                     <NavMap load={live.load} trip={live.trip} localPosition={locationSharing.position} className="absolute inset-0" />
                   ) : (
                     <TripRouteMap load={live.load} trip={live.trip} className="absolute inset-0" />
                   )}
-                  <MobileTripControls
+                  {live.canDrive ? <MobileTripControls
                     job={live}
                     disputed={incidents.some(
                       (item) => item.tripId === live.trip.id && item.status === "OPEN",
@@ -659,7 +662,7 @@ function DriverJobs() {
                     busy={tripBusy === live.trip.id}
                     onAdvance={() => void advance(live)}
                     onFlag={() => setIncidentLoadId(live.load.id)}
-                  />
+                  /> : <div className="absolute inset-x-3 bottom-4 z-[1000] rounded-xl border border-border bg-background shadow-lg"><TripViewer job={live} /></div>}
                 </div>
               </div>
             </div>
@@ -667,7 +670,7 @@ function DriverJobs() {
         })()}
 
       {/* Proof of delivery capture — on marking the trip Delivered. */}
-      {podJob && (
+      {podJob && jobs.some(job => job.canDrive && job.trip.id === podJob.trip.id) && (
         <PodCapture
           route={
             podJob.load.stops?.[podJob.trip.currentStopIndex ?? 0]
@@ -961,6 +964,26 @@ function RouteRail({ status, pct }: { status: string; pct: number }) {
 // ── Floating tracking panel over the map ─────────────────────────
 type PanelTab = "info" | "tracking" | "docs";
 
+function TripViewer({ job }: { job: Job }) {
+  const assigned = job.trip.assignedDriverId && job.trip.dispatchStatus === "ASSIGNED";
+  return (
+    <div className="space-y-2 p-3 text-sm">
+      <div className="flex justify-between gap-2 font-bold">
+        <span>View only</span>
+        <span>{job.trip.status.replaceAll("_", " ")} · {job.trip.progressPct}%</span>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {assigned ? "Only the assigned driver can update this trip. The freight owner can also see trip messages."
+          : job.trip.dispatchStatus === "AWAITING_DRIVER" ? "Waiting for the driver to accept this trip." : "Assign a driver in Dispatch to start this trip."}
+      </p>
+      <Link className="block rounded-lg bg-signal px-3 py-2.5 text-center font-bold text-signal-foreground"
+        to={assigned ? "/messages?tripId=" + encodeURIComponent(job.trip.id) : "/transporter/dispatch"}>
+        {assigned ? "Message driver in trip chat" : "Open dispatch"}
+      </Link>
+    </div>
+  );
+}
+
 function TrackingPanel({
   job,
   rating,
@@ -1166,7 +1189,8 @@ function TrackingPanel({
       </div>
 
       {/* Action footer */}
-      {!completed && (
+      {!completed && !job.canDrive && <TripViewer job={job} />}
+      {!completed && job.canDrive && (
         <div className="space-y-2 border-t border-border p-3">
           {trip.suggestedAction && (
             <div className="rounded-lg border border-positive/25 bg-positive/10 px-3 py-2 text-center text-[10px] font-bold uppercase tracking-wide text-positive">
