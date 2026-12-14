@@ -1,3 +1,4 @@
+import MarketControls from "./MarketControls";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, RotateCcw, Save, Scale, ShieldCheck, SlidersHorizontal } from "lucide-react";
@@ -23,6 +24,7 @@ const WEIGHT_LABELS: Record<keyof MatchingConfiguration["weights"], { label: str
 };
 
 export default function MatchingControls() {
+  const [market, setMarket] = useState(false);
   const queryClient = useQueryClient();
   const { data, isLoading } = useQuery({ queryKey: ["matching-config"], queryFn: getMatchingConfiguration });
   const [form, setForm] = useState<MatchingConfiguration>(DEFAULTS);
@@ -38,8 +40,16 @@ export default function MatchingControls() {
 
   return (
     <AppShell>
-      <PageHeader title="Matching Engine" actions={<button type="button" disabled={!valid || save.isPending || isLoading} onClick={() => save.mutate()} className="inline-flex min-h-10 items-center gap-2 rounded-md bg-signal px-4 text-xs font-bold uppercase text-signal-foreground disabled:opacity-40"><Save className="size-4" /> Activate rules</button>} />
+      <PageHeader title="Matching Engine" actions={!market && <button type="button" disabled={!valid || save.isPending || isLoading} onClick={() => save.mutate()} className="inline-flex min-h-10 items-center gap-2 rounded-md bg-signal px-4 text-xs font-bold uppercase text-signal-foreground disabled:opacity-40"><Save className="size-4" /> Activate rules</button>} />
       <div className="space-y-5 p-4 sm:p-6">
+        <div className="app-surface flex gap-2 p-2">
+          {["Freight", "TAMP Market"].map((name, i) => (
+            <button key={name} type="button" aria-pressed={market === Boolean(i)} onClick={() => setMarket(Boolean(i))}
+              className="rounded-lg px-4 py-2 text-sm font-bold aria-pressed:bg-signal aria-pressed:text-black">{name}</button>
+          ))}
+        </div>
+        <div hidden={!market}>{market && <MarketControls />}</div>
+        <div hidden={market} className="space-y-5">
         <div className="app-surface flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between">
           <div><div className="flex items-center gap-2"><SlidersHorizontal className="size-5 text-signal" /><h2 className="font-black">Live rule configuration</h2></div><p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">These controls affect suggestion generation and the final eligibility check performed when either party accepts a match.</p></div>
           <button type="button" onClick={() => setForm(DEFAULTS)} className="inline-flex min-h-10 items-center gap-2 self-start rounded-md border border-border px-3 text-xs font-bold text-muted-foreground hover:text-foreground"><RotateCcw className="size-4" /> Restore recommended defaults</button>
@@ -59,6 +69,7 @@ export default function MatchingControls() {
             <section className="app-surface overflow-hidden"><div className="flex items-center gap-2 border-b border-border px-5 py-4"><ShieldCheck className="size-4 text-signal" /><h3 className="font-bold">Mandatory safeguards</h3></div><div className="divide-y divide-border"><RuleSwitch label="Valid vehicle licence" help="Licence number and expiry must cover the pickup date." checked={form.requireValidLicence} onChange={(value) => setForm((current) => ({ ...current, requireValidLicence: value }))} /><RuleSwitch label="Required documents" help="All three vehicle compliance documents must be present." checked={form.requireDocuments} onChange={(value) => setForm((current) => ({ ...current, requireDocuments: value }))} /><RuleSwitch label="Verified parties" help="Both the freight owner and transporter must be verified and active." checked={form.requireVerifiedParties} onChange={(value) => setForm((current) => ({ ...current, requireVerifiedParties: value }))} /></div></section>
           </div>
         </div>
+      </div>
       </div>
     </AppShell>
   );

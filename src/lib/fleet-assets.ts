@@ -1,6 +1,9 @@
 import type { TruckPosting } from "@/types/domain";
 
 const BODY_TYPE_ASSET: Record<TruckPosting["bodyType"], string> = {
+  BAKKIE: "/fleet/tamp-bakkie.webp",
+  PANEL_VAN: "/fleet/tamp-panel-van.webp",
+  MINI_TRUCK: "/fleet/tamp-box-truck.webp",
   TAUTLINER: "/fleet/tamp-tautliner.webp",
   FLATBED: "/fleet/tamp-flatbed.webp",
   TIPPER: "/fleet/tamp-tipper.webp",

@@ -44,3 +44,13 @@ export const setUserPermission = (userId: string, permission: string, enabled: b
 export const getMatchingConfiguration = () => request<MatchingConfiguration>("/api/v1/admin/matching-config");
 export const saveMatchingConfiguration = (input: MatchingConfiguration) =>
   request<MatchingConfiguration>("/api/v1/admin/matching-config", { method: "PUT", body: JSON.stringify(input) });
+
+export type MarketRules = {
+  weights: Record<"proximity" | "suitability" | "timing" | "price" | "rating", number>;
+  maxPickupRadiusKm: number;
+  minimumScore: number;
+};
+const marketUrl = "/api/v1/admin/market-matching-config";
+export const getMarketRules = () => request<MarketRules>(marketUrl);
+export const saveMarketRules = (rules: MarketRules) =>
+  request<MarketRules>(marketUrl, { method: "PUT", body: JSON.stringify(rules) });

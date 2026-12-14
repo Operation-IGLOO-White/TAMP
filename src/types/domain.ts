@@ -58,6 +58,7 @@ export type CargoType =
   | "HAZARDOUS";
 
 export type BodyType =
+  | "BAKKIE" | "PANEL_VAN" | "MINI_TRUCK"
   | "TAUTLINER"
   | "FLATBED"
   | "TIPPER"
@@ -143,7 +144,22 @@ export interface LoadStop {
   proofId?: UUID;
 }
 
+export interface MarketSettings {
+  mode: "OFF" | "MARKET" | "BOTH";
+  category: "BAKKIE" | "PANEL_VAN" | "MINI_TRUCK" | "MEDIUM_TRUCK" | "HEAVY_TRUCK";
+  serviceRadiusKm: number;
+  minimumCharge: number;
+  ratePerKm: number;
+  helpers: number;
+  loadingAssistance: boolean;
+  covered: boolean;
+  immediate: boolean;
+  scheduled: boolean;
+  selfDrive: boolean;
+}
+
 export interface TruckPosting {
+  market?: MarketSettings;
   allowLoadSharing?: boolean;
   vehicleId?: UUID;
   licenceNumber?: string;

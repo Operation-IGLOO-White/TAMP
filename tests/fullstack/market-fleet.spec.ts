@@ -1,0 +1,62 @@
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { expect, test } from "@playwright/test";
+
+test.use({ viewport: { width: 390, height: 844 } });
+
+test("configure local vehicles and persist Market preferences", async ({ page }) => {
+  const backend = process.env["TAMP_BACKEND_DIR"] ?? path.resolve("../../tamp_backend");
+  const email = `market-${Date.now()}@example.com`;
+  const id = execFileSync(path.join(backend, ".venv/bin/python"), ["-c", `
+import sys
+from tests.conftest import db_call
+from app.controllers.auth import create_party
+def seed(db):
+    user = create_party(db, sys.argv[1], "Testing-password-123", "TRANSPORTER", "Test", "Market Fleet")
+    user.data = {**user.data, "verification": "VERIFIED"}
+    return user.id
+print(db_call(seed))
+`, email], { cwd: backend, encoding: "utf8" }).trim();
+  await page.goto("/login");
+  await page.getByPlaceholder("Enter your email address").fill(email);
+  await page.getByPlaceholder("Enter your password").fill("Testing-password-123");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).not.toHaveURL(/\/login$/);
+  const truck = {
+    transporterId: id, id: "TR-" + Date.now(), registration: "MT 22 GP",
+    bodyType: "TAUTLINER", payloadCapacityKg: 25000, status: "AVAILABLE",
+    currentLocation: { label: "Hatfield", province: "GP", lat: -25.75, lng: 28.23 },
+    availableFrom: new Date().toISOString(), availableTo: "2099-01-01T00:00:00Z",
+    createdAt: new Date().toISOString(), licenceNumber: "TEST123", licenceExpiry: "2099-01-01",
+  };
+  const result = await page.request.post("/api/trpc/snapshot.sync?batch=1", {
+    headers: { "X-TAMP-Request": "1" },
+    data: { 0: { json: { upserts: { trucks: [truck] }, deleteIds: {} } } },
+  });
+  expect(result.ok(), await result.text()).toBeTruthy();
+  await page.goto("/transporter/fleet");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Add vehicle").click();
+  for (const type of ["Panel van", "Mini truck", "Bakkie"]) {
+    await page.getByText(type, { exact: true }).click();
+    await expect(button("Market only")).toHaveAttribute("aria-pressed", "true");
+    await expect(button("Freight + Market")).toHaveCount(0);
+  }
+  await page.reload();
+  await button("Edit").click();
+  await expect(button("Freight only")).toHaveAttribute("aria-pressed", "true");
+  await button("Freight + Market").click();
+  await button("Save changes").click();
+  await expect(page.getByText(/Set a positive minimum charge/)).toBeVisible();
+  await page.getByLabel("Minimum charge (R)").fill("250");
+  await page.getByLabel("Rate per km (R)").fill("12.50");
+  await page.getByLabel("Loading assistance").check();
+  await page.getByLabel("Additional helpers").fill("2");
+  await button("Save changes").click();
+  await expect(button("Edit")).toBeVisible();
+  await page.reload();
+  await button("Edit").click();
+  await expect(button("Freight + Market")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Additional helpers")).toHaveValue("2");
+  await expect(page.getByLabel("Rate per km (R)")).toHaveValue("12.5");
+});

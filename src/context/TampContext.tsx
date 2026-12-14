@@ -160,6 +160,7 @@ interface NewPartyInput {
 }
 
 interface NewTruckInput {
+  market?: NonNullable<TruckPosting["market"]>;
   allowLoadSharing?: boolean;
   transportDimensions?: Exclude<TruckPosting["transportDimensions"], undefined>;
   transporterId: string;

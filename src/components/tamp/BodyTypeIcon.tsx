@@ -2,6 +2,7 @@ import type { BodyType } from "@/types/domain";
 
 // Human-readable labels for each truck body type.
 export const BODY_TYPE_LABEL: Record<BodyType, string> = {
+  BAKKIE: "Bakkie", PANEL_VAN: "Panel van", MINI_TRUCK: "Mini truck",
   TAUTLINER: "Tautliner",
   FLATBED: "Flatbed",
   TIPPER: "Tipper",
@@ -31,6 +32,9 @@ function Wheels() {
 // no fill), so icons sit alongside the lucide set already used across the app.
 const BODY_PATHS: Record<BodyType, React.ReactNode> = {
   // Enclosed curtain-side van — box with pleated curtain lines.
+  BAKKIE: <path d="M2 15v-4h9V7h5l3 4 3 1v3H2ZM11 11h8" />,
+  PANEL_VAN: <path d="M2 15V6h14l5 6v3H2ZM13 6v9m0-4h7" />,
+  MINI_TRUCK: <path d="M2 15V5h12v10H2Zm12-7h4l4 5v2h-8" />,
   TAUTLINER: (
     <>
       <rect x="2.5" y="6" width="19" height="9" rx="1.2" />

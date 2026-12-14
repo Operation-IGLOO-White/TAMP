@@ -1,3 +1,5 @@
+import { MarketVehicleSettings } from "@/components/tamp/MarketVehicleSettings";
+import { isLocal, marketError, marketFor } from "@/lib/market-fleet";
 import { Camera, CheckCircle2, FileUp, MapPin, Pencil, Plus, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -14,7 +16,17 @@ import { Link } from "@/lib/nav";
 import { fleetVehicleAsset } from "@/lib/fleet-assets";
 import type { BodyType, Load, Place, TruckPosting, Vehicle } from "@/types/domain";
 
+function changeBody(bodyType: BodyType, form: {bodyType: BodyType; market: ReturnType<typeof marketFor>}) {
+  if (bodyType === form.bodyType) return {};
+  return {
+    bodyType, market: marketFor(bodyType, form.market),
+    ...(isLocal(bodyType) || isLocal(form.bodyType)
+      ? { capacityKg: 0, volumeCapacityM3: 0, allowLoadSharing: false } : {}),
+  };
+}
+
 const bodyTypes: BodyType[] = [
+  "BAKKIE", "PANEL_VAN", "MINI_TRUCK",
   "TAUTLINER",
   "FLATBED",
   "TIPPER",
@@ -128,13 +140,13 @@ function FleetPage() {
             className="inline-flex items-center gap-1.5 rounded-md bg-signal px-4 py-2 text-xs font-bold uppercase tracking-wide text-signal-foreground hover:brightness-105"
           >
             {adding ? <X className="size-3.5" /> : <Plus className="size-3.5" />}
-            {adding ? "Cancel" : "Add truck"}
+            {adding ? "Cancel" : "Add vehicle"}
           </button>
         ) : undefined}
       />
 
       <p className="border-b border-border px-6 py-3 text-xs text-muted-foreground">
-        Your trucks stay registered — no need to re-post. Edit an available truck's{" "}
+        Your vehicles stay registered — no need to re-post. Edit an available vehicle’s{" "}
         <span className="font-semibold text-foreground">
           capacity, availability and destination
         </span>{" "}
@@ -156,7 +168,7 @@ function FleetPage() {
 
       {trucks.length === 0 ? (
         <div className="p-10 text-center text-sm text-muted-foreground">
-          No trucks yet. Add one to start receiving load matches.
+          Add your first vehicle to configure freight or local transport.
         </div>
       ) : (
         <>
@@ -246,6 +258,7 @@ function TruckCard({
     status: truck.status,
     registration: truck.registration,
     bodyType: truck.bodyType,
+    market: truck.market ?? marketFor(truck.bodyType),
     location: truck.currentLocation as Place,
     availableFrom: dateInputValue(truck.availableFrom),
     availableTo: dateInputValue(truck.availableTo),
@@ -277,6 +290,8 @@ function TruckCard({
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
+    const invalidMarket = marketError(form.market);
+    if (invalidMarket) return setEditError(invalidMarket);
     const dimensions = [form.lengthM, form.widthM, form.heightM];
     if (dimensions.some(Boolean) && !dimensions.every((value) => value > 0))
       return setEditError("Enter length, width and height together.");
@@ -312,6 +327,7 @@ function TruckCard({
       status: form.status,
       registration: form.registration.trim().toUpperCase(),
       bodyType: form.bodyType,
+      market: form.market,
       currentLocation: form.location,
       payloadCapacityKg: form.capacityKg,
       transportDimensions: form.lengthM && form.widthM && form.heightM
@@ -346,7 +362,7 @@ function TruckCard({
         : [],
       });
       setEditing(false);
-      toast.success("Truck settings updated", { description: `${form.registration.toUpperCase()} was saved.` });
+      toast.success("Vehicle settings updated", { description: `${form.registration.toUpperCase()} was saved.` });
     } catch (cause) {
       setEditError(truckRegistrationError(cause));
     } finally {
@@ -367,9 +383,14 @@ function TruckCard({
           <div>
             <div className="font-mono text-sm font-bold tracking-tight">{truck.registration}</div>
             <div className="text-xs text-muted-foreground">
-              {BODY_TYPE_LABEL[truck.bodyType]} · {(truck.payloadCapacityKg / 1000).toFixed(0)}t ·{" "}
+              {BODY_TYPE_LABEL[truck.bodyType]} · {truck.payloadCapacityKg.toLocaleString("en-ZA")} kg ·{" "}
               {operatorName}
             </div>
+            {truck.market && truck.market.mode !== "OFF" && (
+              <div className="mt-1 text-xs font-semibold">
+                {truck.market.mode === "BOTH" ? "Freight + Market" : "Market only"} · {truck.market.serviceRadiusKm} km · R{truck.market.ratePerKm}/km · R{truck.market.minimumCharge} minimum
+              </div>
+            )}
             {vehicle && (
               <div className="mt-1 text-[10px] uppercase tracking-wide text-muted-foreground">
                 {[vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" ") ||
@@ -413,7 +434,7 @@ function TruckCard({
             <input value={form.registration} onChange={(e) => setForm({ ...form, registration: e.target.value })} className={inputCls} />
           </Field>
           <Field label="Body type" required>
-            <select value={form.bodyType} onChange={(e) => setForm({ ...form, bodyType: e.target.value as BodyType })} className={inputCls}>
+            <select value={form.bodyType} onChange={(e) => setForm({ ...form, ...changeBody(e.target.value as BodyType, form) })} className={inputCls}>
               {bodyTypes.map((type) => <option key={type} value={type}>{BODY_TYPE_LABEL[type]}</option>)}
             </select>
           </Field>
@@ -450,12 +471,15 @@ function TruckCard({
           <Field label="Payload capacity (kg)" required>
             <input
               type="number"
-              value={form.capacityKg}
+              value={form.capacityKg || ""}
               onChange={(e) => setForm({ ...form, capacityKg: Number(e.target.value) })}
               className={inputCls}
             />
           </Field>
-          <label className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm"><input type="checkbox" checked={form.allowLoadSharing} onChange={(e) => setForm({ ...form, allowLoadSharing: e.target.checked })} className="size-4 accent-[var(--signal)]" /><span>Allow compatible shared loads<span className="block text-xs text-muted-foreground">Requires cargo volume and separate shared-journey approval.</span></span></label><Field label="Volume capacity (m³)">
+          <MarketVehicleSettings body={form.bodyType} value={form.market}
+            onChange={market => setForm({ ...form, market, allowLoadSharing: market.mode !== "MARKET" && form.allowLoadSharing })} />
+          {!isLocal(form.bodyType) && form.market.mode !== "MARKET" && <label className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm"><input type="checkbox" checked={form.allowLoadSharing} onChange={(e) => setForm({ ...form, allowLoadSharing: e.target.checked })} className="size-4 accent-[var(--signal)]" /><span>Allow compatible shared loads<span className="block text-xs text-muted-foreground">Requires cargo volume and separate shared-journey approval.</span></span></label>}
+          <Field label="Volume capacity (m³)">
             <input type="number" min={0} value={form.volumeCapacityM3} onChange={(e) => setForm({ ...form, volumeCapacityM3: Number(e.target.value) })} className={inputCls} />
           </Field>
           {(["lengthM", "widthM", "heightM"] as const).map((axis) => (
@@ -487,7 +511,7 @@ function TruckCard({
             <input type="checkbox" checked={form.alwaysAvailable} onChange={(e) => setForm({ ...form, alwaysAvailable: e.target.checked })} className="size-4 accent-[var(--signal)]" />
             <span><span className="block text-sm font-semibold">Always available</span><span className="text-xs text-muted-foreground">Automatically return to matching when this truck is not committed to a load.</span></span>
           </label>
-          <div className="col-span-2">
+          <div className="col-span-full">
             <Field label="Destination (preferred lane)">
               <p className="mb-2 rounded-md bg-steel/30 px-3 py-2 text-xs text-muted-foreground">
                 <span className="font-semibold text-foreground">From:</span>{" "}
@@ -573,6 +597,10 @@ function TruckCard({
           <p className="text-center text-[11px] text-muted-foreground">
             {truck.status === "RESERVED" ? "Reserved for a scheduled trip." : "Not open for matching."}
           </p>
+        ) : isLocal(truck.bodyType) || truck.market?.mode === "MARKET" ? (
+          <p className="text-center text-xs text-muted-foreground">
+            {truck.market?.mode === "OFF" ? "Unlisted" : "Market settings saved · Public bookings coming soon"}
+          </p>
         ) : best ? (
           <div className="rounded-lg border border-signal/40 bg-signal/5 p-3">
             <div className="mb-1.5 flex items-center justify-between">
@@ -621,6 +649,7 @@ function AddTruckForm({
   const [form, setForm] = useState({
     registration: "",
     bodyType: "TAUTLINER" as BodyType,
+    market: marketFor("TAUTLINER"),
     capacityKg: 30000,
     volumeCapacityM3: 60,
     lengthM: 0,
@@ -646,6 +675,8 @@ function AddTruckForm({
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const invalidMarket = marketError(form.market);
+    if (invalidMarket) return setErr(invalidMarket);
     const dimensions = [form.lengthM, form.widthM, form.heightM];
     if (dimensions.some(Boolean) && !dimensions.every((value) => value > 0))
       return setErr("Enter length, width and height together.");
@@ -719,6 +750,7 @@ function AddTruckForm({
         ...(me.role === "DRIVER" ? { driverId: me.id } : {}),
         registration,
         bodyType: form.bodyType,
+        market: form.market,
         payloadCapacityKg: form.capacityKg,
         transportDimensions: form.lengthM && form.widthM && form.heightM
           ? { lengthM: form.lengthM, widthM: form.widthM, heightM: form.heightM }
@@ -838,7 +870,7 @@ function AddTruckForm({
                 <button
                   key={t}
                   type="button"
-                  onClick={() => setForm({ ...form, bodyType: t })}
+                  onClick={() => setForm({ ...form, ...changeBody(t, form) })}
                   className={`flex flex-col items-center gap-1 rounded-lg border px-1.5 py-2 text-center transition-colors ${
                     active
                       ? "border-signal bg-signal/10 text-foreground"
@@ -857,16 +889,19 @@ function AddTruckForm({
         <Field label="Payload capacity (kg)" required>
           <input
             type="number"
-            value={form.capacityKg}
+            value={form.capacityKg || ""}
             onChange={(e) => setForm({ ...form, capacityKg: Number(e.target.value) })}
             className={inputCls}
           />
         </Field>
-        <label className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm"><input type="checkbox" checked={form.allowLoadSharing} onChange={(e) => setForm({ ...form, allowLoadSharing: e.target.checked })} className="size-4 accent-[var(--signal)]" /><span>Allow compatible shared loads<span className="block text-xs text-muted-foreground">Shared journeys require separate approval.</span></span></label><Field label="Volume capacity (m³) (optional)">
+        <MarketVehicleSettings body={form.bodyType} value={form.market}
+            onChange={market => setForm({ ...form, market, allowLoadSharing: market.mode !== "MARKET" && form.allowLoadSharing })} />
+          {!isLocal(form.bodyType) && form.market.mode !== "MARKET" && <label className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm"><input type="checkbox" checked={form.allowLoadSharing} onChange={(e) => setForm({ ...form, allowLoadSharing: e.target.checked })} className="size-4 accent-[var(--signal)]" /><span>Allow compatible shared loads<span className="block text-xs text-muted-foreground">Shared journeys require separate approval.</span></span></label>}
+          <Field label="Volume capacity (m³) (optional)">
           <input
             type="number"
-            min={1}
-            value={form.volumeCapacityM3}
+            min={0} step="any"
+            value={form.volumeCapacityM3 || ""}
             onChange={(e) => setForm({ ...form, volumeCapacityM3: Number(e.target.value) })}
             className={inputCls}
           />
@@ -971,7 +1006,7 @@ function AddTruckForm({
           disabled={busy}
           className="rounded-md bg-signal px-6 py-2 text-xs font-bold uppercase tracking-widest text-signal-foreground hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {busy ? "Registering…" : "Register truck"}
+          {busy ? "Registering…" : "Register vehicle"}
         </button>
         <span className="text-[10px] text-muted-foreground">
           Submitted for verification — photos &amp; documents are checked before the truck goes

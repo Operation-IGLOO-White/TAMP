@@ -79,9 +79,9 @@ test("visible two-party marketplace journey through live movement", async ({ pag
 
   actor = carrier;
   await page.goto("/transporter/fleet");
-  await page.getByRole("button", { name: /Add truck/i }).click();
+  await page.getByRole("button", { name: /Add vehicle/i }).click();
   await page.getByRole("textbox", { name: "Registration", exact: true }).fill("RL 22 TAMP GP");
-  await expect(page.getByRole("button", { name: "Register truck" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Register vehicle" })).toBeVisible();
   await pause(page);
 
   actor = owner;
