@@ -1,3 +1,4 @@
+import { ProfileProgress } from "@/components/tamp/ProfileProgress";
 
 import { useNavigate } from "@/lib/nav";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -38,14 +39,18 @@ const NAV: { key: Tab; label: string; icon: typeof User }[] = [
 export function ProfileView() {
   const { me, role, updateProfile, logout } = useTamp();
   const navigate = useNavigate();
+  const panel = useRef<HTMLElement>(null);
   const [tab, setTab] = useState<Tab>("profile");
 
   return (
     <div className="min-h-full bg-background/40 p-4 sm:p-6">
-      {me.transporterType && me.verification === "PENDING" && (
-        <p className="mx-auto mb-4 max-w-5xl rounded-xl bg-signal/10 p-4 text-sm">
-          Save your contact details here, then open Verification to upload your documents.
-        </p>
+      {me.transporterType && me.verification !== "VERIFIED" && (
+        <div className="mx-auto mb-4 max-w-5xl">
+          <ProfileProgress me={me} onOpen={(section) => {
+            setTab(section);
+            requestAnimationFrame(() => panel.current?.scrollIntoView({ block: "start" }));
+          }} />
+        </div>
       )}
       <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-[260px_1fr] lg:items-start">
         {/* ── Left settings nav ─────────────────────────────── */}
@@ -89,7 +94,7 @@ export function ProfileView() {
         </aside>
 
         {/* ── Right panel ───────────────────────────────────── */}
-        <section className="overflow-hidden rounded-2xl border border-border bg-graphite">
+        <section ref={panel} className="scroll-mt-20 overflow-hidden rounded-2xl border border-border bg-graphite">
           {tab === "profile" && <ProfileTab me={me} updateProfile={updateProfile} />}
           {tab === "security" && <SecurityTab me={me} />}
           {tab === "verification" && <VerificationTab me={me} role={role} />}
@@ -247,7 +252,7 @@ function ProfileTab({
 
         {/* Phone + province */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Phone">
+          <Field label={me.transporterType ? "Mobile number (optional)" : "Phone"}>
             <input value={phone} onChange={(e) => setPhone(e.target.value)} className={inputCls} />
           </Field>
           <Field label="Province">
@@ -721,6 +726,7 @@ function RegistrationDocumentReupload({
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const missingCount = labels.filter((label) => !storedDocuments.has(label)).length;
+  const rejectedCount = labels.filter(label => storedDocuments.get(label)?.reviewStatus === "REJECTED").length;
   const selectedCount = Object.keys(files).length;
 
   const saveDocuments = async () => {
@@ -770,8 +776,8 @@ function RegistrationDocumentReupload({
             Re-upload missing files or replace an existing document. PDFs and images up to 10 MB are accepted.
           </p>
         </div>
-        <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${missingCount ? "bg-danger/10 text-danger" : "bg-positive/10 text-positive"}`}>
-          {missingCount ? `${missingCount} missing` : "Complete"}
+        <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${missingCount || rejectedCount ? "bg-danger/10 text-danger" : "bg-positive/10 text-positive"}`}>
+          {rejectedCount ? `${rejectedCount} rejected` : missingCount ? `${missingCount} missing` : "Complete"}
         </span>
       </div>
 
@@ -790,6 +796,9 @@ function RegistrationDocumentReupload({
                   <div className="truncate text-[10px] text-muted-foreground">
                     {selected?.name ?? stored?.name ?? "No file stored"}
                   </div>
+                  {stored?.reviewStatus === "REJECTED" && !selected && (
+                    <p className="text-xs text-danger">Replace rejected file. {stored.reviewReason}</p>
+                  )}
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-2">

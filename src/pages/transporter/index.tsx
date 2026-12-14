@@ -1,3 +1,4 @@
+import { ProfileProgress } from "@/components/tamp/ProfileProgress";
 
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@/lib/nav";
@@ -188,14 +189,8 @@ function TransporterDashboard() {
       />
 
       <div className="space-y-8 p-6">
-        {me.transporterType && me.verification === "PENDING" && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-signal/40 bg-signal/10 p-4">
-            <div>
-              <h2 className="text-sm font-bold">Finish setting up your transporter account</h2>
-              <p className="text-xs text-muted-foreground">Add your contact details and upload documents in Profile for review before accepting jobs.</p>
-            </div>
-            <Link to="/transporter/profile" className="rounded-md bg-signal px-4 py-2 text-xs font-bold text-signal-foreground">Complete profile</Link>
-          </div>
+        {me.transporterType && me.verification !== "VERIFIED" && (
+          <ProfileProgress me={me} />
         )}
         {/* ① Needs you */}
         <Section title="Needs you">
