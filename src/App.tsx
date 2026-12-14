@@ -25,6 +25,7 @@ const Page18 = lazy(() => import("@/pages/owner/loads/$loadId"));
 const Page19 = lazy(() => import("@/pages/owner/index"));
 const Page20 = lazy(() => import("@/pages/owner/profile"));
 const ContractWorkspace = lazy(() => import("@/pages/owner/contracts"));
+const MarketInbox = lazy(() => import("@/pages/transporter/market"));
 const Market = lazy(() => import("@/pages/market"));
 const PublicLanding = lazy(() => import("@/pages/landing"));
 const Page21 = lazy(() => import("@/pages/index"));
@@ -277,6 +278,7 @@ export default function App() {
             <Route path="/" element={<PublicLanding />} />
             <Route path="/login" element={<Page21 />} />
             <Route path="/market" element={<Market />} />
+            <Route path="/transporter/market" element={<RequireRole role="TRANSPORTER" permission="matches.read"><MarketInbox /></RequireRole>} />
             <Route path="/register" element={<Page22 />} />
             <Route path="/track/:loadId" element={<Page23 />} />
             <Route

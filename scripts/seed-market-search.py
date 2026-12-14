@@ -13,17 +13,20 @@ from app.services.records import put
 
 def seed(db):
     key = uuid4().hex
-    user = create_party(db, key + "@example.com", "Testing-password-123", "TRANSPORTER", "Test", "Local Moves")
-    user.data = {**user.data, "verification": "VERIFIED"}
+    user = create_party(db, key + "@example.com", "Testing-password-123", "TRANSPORTER", "Test", "Local Moves " + key[:8])
+    user.data = {**user.data, "verification": "VERIFIED", "transporterType": "Individual"}
     _, truck, _ = fixtures({role: user.data for role in ("owner", "carrier", "driver")})
     truck.pop("driverId")
     truck.update(id="TR-" + key, vehicleId="VH-" + key, bodyType="BAKKIE",
                  payloadCapacityKg=850, availableFrom="2025-01-01T00:00:00Z",
                  market=dict(mode="MARKET", category="BAKKIE", serviceRadiusKm=30,
                              minimumCharge=200, ratePerKm=10, helpers=1, loadingAssistance=True,
-                             immediate=True, scheduled=True, selfDrive=False, covered=True))
+                             immediate=True, scheduled=True, selfDrive=True, covered=True))
     put(db, "vehicles", dict(id=truck["vehicleId"], ownerId=user.id, verification="VERIFIED", status="ACTIVE"), user.id)
     put(db, "trucks", truck, user.id)
 
 
-db_call(seed)
+    return key
+
+
+print(db_call(seed))

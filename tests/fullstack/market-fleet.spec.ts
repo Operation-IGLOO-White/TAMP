@@ -13,7 +13,7 @@ from tests.conftest import db_call
 from app.controllers.auth import create_party
 def seed(db):
     user = create_party(db, sys.argv[1], "Testing-password-123", "TRANSPORTER", "Test", "Market Fleet")
-    user.data = {**user.data, "verification": "VERIFIED"}
+    user.data = {**user.data, "verification": "VERIFIED", "transporterType": "Individual"}
     return user.id
 print(db_call(seed))
 `, email], { cwd: backend, encoding: "utf8" }).trim();
@@ -24,7 +24,7 @@ print(db_call(seed))
   await expect(page).not.toHaveURL(/\/login$/);
   const truck = {
     transporterId: id, id: "TR-" + Date.now(), registration: "MT 22 GP",
-    bodyType: "TAUTLINER", payloadCapacityKg: 25000, status: "AVAILABLE",
+    bodyType: "DROPSIDE", payloadCapacityKg: 4500, status: "AVAILABLE",
     currentLocation: { label: "Hatfield", province: "GP", lat: -25.75, lng: 28.23 },
     availableFrom: new Date().toISOString(), availableTo: "2099-01-01T00:00:00Z",
     createdAt: new Date().toISOString(), licenceNumber: "TEST123", licenceExpiry: "2099-01-01",

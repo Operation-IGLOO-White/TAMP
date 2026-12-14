@@ -4,18 +4,21 @@ import { expect, test } from "@playwright/test";
 
 test.use({ viewport: { width: 390, height: 844 } });
 
-test("guest can compare local vehicles, then edit the same move", async ({ page }) => {
+test("guest can compare local vehicles, then edit the same move", async ({ page, browser }) => {
   const backend = process.env["TAMP_BACKEND_DIR"] ?? path.resolve("../../tamp_backend");
-  execFileSync(
+  const seed = execFileSync(
     path.join(backend, ".venv/bin/python"),
     [path.resolve("scripts/seed-market-search.py")],
     {
       cwd: backend,
       env: { ...process.env, PYTHONPATH: backend },
     },
-  );
+  )
+    .toString()
+    .trim();
   await page.goto("/market");
   await page.getByText("Help me choose").waitFor();
+  await expect(page.getByText("Heavy truck")).toHaveCount(0);
   await expect(page.locator("main")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.getByRole("button", { name: /Bakkie/ }).click();
@@ -54,4 +57,42 @@ test("guest can compare local vehicles, then edit the same move", async ({ page 
   await page.getByLabel("Weight (kg)").fill("200000");
   await submit.click();
   await expect(page.getByText("No vehicles match this search")).toBeVisible();
+
+  await page.getByText("Edit search").click();
+  await page.getByText("As soon as possible", { exact: true }).click();
+  await page.getByLabel("Weight (kg)").fill("800");
+  await submit.click();
+  await page
+    .locator("article")
+    .filter({ hasText: "Individual driver" })
+    .first()
+    .getByText("Select for offer")
+    .click();
+  await page.getByText("Offer my own price").click();
+  await page.getByLabel(/Your price/).fill("450");
+  await page.getByLabel("Your name").fill("Mpho");
+  await page.getByLabel("Email address").fill("guest" + seed + "@example.com");
+  await page.getByText("Verify email", { exact: true }).click();
+  const code = await page.getByText(/Development code/).innerText({ timeout: 5000 });
+  await page.getByLabel(/Enter the six-digit/).fill(code.slice(-6));
+  await page.getByText("Send offer", { exact: true }).click();
+  await expect(page.getByText("Waiting for driver")).toBeVisible({ timeout: 7000 });
+  const carrier = await browser.newPage();
+  await carrier.goto("/login");
+  await carrier.getByPlaceholder("Enter your email address").fill(seed + "@example.com");
+  await carrier.getByPlaceholder("Enter your password").fill("Testing-password-123");
+  await carrier.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(carrier).not.toHaveURL(/\/login$/);
+  await carrier.goto("/transporter/market");
+  await expect(carrier.getByText("Two crates")).toBeVisible();
+  await carrier.getByText("View cargo photos").click();
+  await expect(carrier.getByAltText("Cargo 1")).toBeVisible();
+  await carrier.getByText("Counteroffer", { exact: true }).click();
+  await carrier.getByLabel(/New price/).fill("500");
+  await carrier.getByText("Send counteroffer").click();
+  await expect(carrier.getByText("Waiting for customer")).toBeVisible();
+  await page.reload();
+  await page.getByText("Accept price").click();
+  await expect(page.getByText("Price agreed", { exact: true })).toBeVisible();
+  await carrier.close();
 });

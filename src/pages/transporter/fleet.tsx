@@ -1,5 +1,5 @@
 import { MarketVehicleSettings } from "@/components/tamp/MarketVehicleSettings";
-import { isLocal, marketError, marketFor } from "@/lib/market-fleet";
+import { marketDriver, isLocal, marketError, marketFor } from "@/lib/market-fleet";
 import { Camera, CheckCircle2, FileUp, MapPin, Pencil, Plus, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -253,12 +253,18 @@ function TruckCard({
   best: { load: Load; score: number } | undefined;
   onSave: (patch: Partial<TruckPosting>) => Promise<void>;
 }) {
+  const { authParty } = useTamp();
+  const canList = marketDriver(authParty) && authParty?.id === truck.transporterId;
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState(() => ({
     status: truck.status,
     registration: truck.registration,
     bodyType: truck.bodyType,
-    market: truck.market ?? marketFor(truck.bodyType),
+    market: (() => {
+      const settings = truck.market ?? marketFor(truck.bodyType);
+      if (canList && settings.category !== "HEAVY_TRUCK" && settings.selfDrive) return settings;
+      return { ...marketFor(truck.bodyType, settings), mode: "OFF" as const };
+    })(),
     location: truck.currentLocation as Place,
     availableFrom: dateInputValue(truck.availableFrom),
     availableTo: dateInputValue(truck.availableTo),
@@ -290,7 +296,7 @@ function TruckCard({
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
-    const invalidMarket = marketError(form.market);
+    const invalidMarket = canList && marketError(form.market, form.capacityKg);
     if (invalidMarket) return setEditError(invalidMarket);
     const dimensions = [form.lengthM, form.widthM, form.heightM];
     if (dimensions.some(Boolean) && !dimensions.every((value) => value > 0))
@@ -327,7 +333,7 @@ function TruckCard({
       status: form.status,
       registration: form.registration.trim().toUpperCase(),
       bodyType: form.bodyType,
-      market: form.market,
+      market: canList ? form.market : { ...form.market, mode: "OFF" },
       currentLocation: form.location,
       payloadCapacityKg: form.capacityKg,
       transportDimensions: form.lengthM && form.widthM && form.heightM
@@ -386,7 +392,7 @@ function TruckCard({
               {BODY_TYPE_LABEL[truck.bodyType]} · {truck.payloadCapacityKg.toLocaleString("en-ZA")} kg ·{" "}
               {operatorName}
             </div>
-            {truck.market && truck.market.mode !== "OFF" && (
+            {canList && truck.market?.selfDrive && truck.market.category !== "HEAVY_TRUCK" && truck.market.mode !== "OFF" && (
               <div className="mt-1 text-xs font-semibold">
                 {truck.market.mode === "BOTH" ? "Freight + Market" : "Market only"} · {truck.market.serviceRadiusKm} km · R{truck.market.ratePerKm}/km · R{truck.market.minimumCharge} minimum
               </div>
@@ -435,7 +441,7 @@ function TruckCard({
           </Field>
           <Field label="Body type" required>
             <select value={form.bodyType} onChange={(e) => setForm({ ...form, ...changeBody(e.target.value as BodyType, form) })} className={inputCls}>
-              {bodyTypes.map((type) => <option key={type} value={type}>{BODY_TYPE_LABEL[type]}</option>)}
+              {bodyTypes.filter(type => canList || !isLocal(type) || type === truck.bodyType).map((type) => <option key={type} value={type}>{BODY_TYPE_LABEL[type]}</option>)}
             </select>
           </Field>
           <Field label="VIN">
@@ -476,8 +482,8 @@ function TruckCard({
               className={inputCls}
             />
           </Field>
-          <MarketVehicleSettings body={form.bodyType} value={form.market}
-            onChange={market => setForm({ ...form, market, allowLoadSharing: market.mode !== "MARKET" && form.allowLoadSharing })} />
+          {canList && <MarketVehicleSettings body={form.bodyType} value={form.market}
+            onChange={market => setForm({ ...form, market, allowLoadSharing: market.mode !== "MARKET" && form.allowLoadSharing })} />}
           {!isLocal(form.bodyType) && form.market.mode !== "MARKET" && <label className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm"><input type="checkbox" checked={form.allowLoadSharing} onChange={(e) => setForm({ ...form, allowLoadSharing: e.target.checked })} className="size-4 accent-[var(--signal)]" /><span>Allow compatible shared loads<span className="block text-xs text-muted-foreground">Requires cargo volume and separate shared-journey approval.</span></span></label>}
           <Field label="Volume capacity (m³)">
             <input type="number" min={0} value={form.volumeCapacityM3} onChange={(e) => setForm({ ...form, volumeCapacityM3: Number(e.target.value) })} className={inputCls} />
@@ -599,7 +605,7 @@ function TruckCard({
           </p>
         ) : isLocal(truck.bodyType) || truck.market?.mode === "MARKET" ? (
           <p className="text-center text-xs text-muted-foreground">
-            {truck.market?.mode === "OFF" ? "Unlisted" : "Market settings saved · Public bookings coming soon"}
+            {!canList || !form.market.selfDrive || form.market.mode === "OFF" ? "Unlisted" : "Market settings saved"}
           </p>
         ) : best ? (
           <div className="rounded-lg border border-signal/40 bg-signal/5 p-3">
@@ -643,7 +649,8 @@ function AddTruckForm({
   onDone: () => void;
   onAdd: ReturnType<typeof useTamp>["addTruck"];
 }) {
-  const { me } = useTamp();
+  const { me, authParty } = useTamp();
+  const canList = marketDriver(authParty) && authParty?.id === me.id;
   const today = new Date().toISOString().slice(0, 10);
   const defaultAvailableTo = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
   const [form, setForm] = useState({
@@ -675,7 +682,7 @@ function AddTruckForm({
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const invalidMarket = marketError(form.market);
+    const invalidMarket = canList && marketError(form.market, form.capacityKg);
     if (invalidMarket) return setErr(invalidMarket);
     const dimensions = [form.lengthM, form.widthM, form.heightM];
     if (dimensions.some(Boolean) && !dimensions.every((value) => value > 0))
@@ -750,7 +757,7 @@ function AddTruckForm({
         ...(me.role === "DRIVER" ? { driverId: me.id } : {}),
         registration,
         bodyType: form.bodyType,
-        market: form.market,
+        market: canList ? form.market : { ...form.market, mode: "OFF" },
         payloadCapacityKg: form.capacityKg,
         transportDimensions: form.lengthM && form.widthM && form.heightM
           ? { lengthM: form.lengthM, widthM: form.widthM, heightM: form.heightM }
@@ -864,7 +871,7 @@ function AddTruckForm({
             Body type <span className="text-danger">*</span>
           </label>
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
-            {bodyTypes.map((t) => {
+            {bodyTypes.filter(type => canList || !isLocal(type)).map((t) => {
               const active = form.bodyType === t;
               return (
                 <button
@@ -894,8 +901,8 @@ function AddTruckForm({
             className={inputCls}
           />
         </Field>
-        <MarketVehicleSettings body={form.bodyType} value={form.market}
-            onChange={market => setForm({ ...form, market, allowLoadSharing: market.mode !== "MARKET" && form.allowLoadSharing })} />
+        {canList && <MarketVehicleSettings body={form.bodyType} value={form.market}
+            onChange={market => setForm({ ...form, market, allowLoadSharing: market.mode !== "MARKET" && form.allowLoadSharing })} />}
           {!isLocal(form.bodyType) && form.market.mode !== "MARKET" && <label className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm"><input type="checkbox" checked={form.allowLoadSharing} onChange={(e) => setForm({ ...form, allowLoadSharing: e.target.checked })} className="size-4 accent-[var(--signal)]" /><span>Allow compatible shared loads<span className="block text-xs text-muted-foreground">Shared journeys require separate approval.</span></span></label>}
           <Field label="Volume capacity (m³) (optional)">
           <input

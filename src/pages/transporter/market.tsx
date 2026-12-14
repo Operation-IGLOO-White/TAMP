@@ -1,0 +1,50 @@
+import { Navigate } from "react-router-dom";
+import { marketDriver } from "@/lib/market-fleet";
+import { AppShell, PageHeader } from "@/components/tamp/AppShell";
+import { QuotePanel } from "@/components/tamp/MarketQuotes";
+import { useMarketInbox } from "@/lib/market-quotes";
+import { useTamp } from "@/context/TampContext";
+
+export default function MarketInbox() {
+  const { me, authParty } = useTamp();
+  const inbox = useMarketInbox(me.id, marketDriver(authParty));
+  if (!marketDriver(authParty)) return <Navigate to="/transporter/fleet" replace />;
+  const rows = inbox.data ?? [];
+  return (
+    <AppShell>
+      <PageHeader
+        title="TAMP Market"
+        actions={
+          <button
+            disabled={inbox.isFetching}
+            className="rounded-xl border border-border px-4 py-2 text-sm font-bold"
+            onClick={() => inbox.refetch()}
+          >
+            Refresh
+          </button>
+        }
+      />
+      <div className="space-y-5 p-4 sm:p-6">
+        <h2 className="text-xl font-bold">Local quote requests</h2>
+        {inbox.isError ? (
+          <p role="alert">{inbox.error.message}</p>
+        ) : inbox.isLoading ? (
+          <p>Loading requests…</p>
+        ) : !rows.length ? (
+          <p>New customer offers for your Market vehicles will appear here.</p>
+        ) : null}
+        <div className="grid items-start gap-4 xl:grid-cols-2">
+          {[...rows]
+            .sort(
+              (a, b) =>
+                Number(b.offers[0]?.state === "TRANSPORTER") -
+                Number(a.offers[0]?.state === "TRANSPORTER"),
+            )
+            .map((q) => (
+              <QuotePanel quote={q} key={q.id} refresh={inbox.refetch} />
+            ))}
+        </div>
+      </div>
+    </AppShell>
+  );
+}

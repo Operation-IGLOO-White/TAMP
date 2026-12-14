@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronDown, Layers3 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { GuestQuotes, RequestPrice } from "@/components/tamp/MarketQuotes";
+import { Link, useLocation } from "react-router-dom";
 import { AddressInput } from "@/components/tamp/AddressInput";
 import type { Place } from "@/types/domain";
 
@@ -10,7 +11,6 @@ const types = {
   PANEL_VAN: ["Panel van", "panel-van", "Luggage and parcels"],
   MINI_TRUCK: ["Mini truck", "box-truck", "Room moves"],
   MEDIUM_TRUCK: ["Medium truck", "dropside", "Furniture and stock"],
-  HEAVY_TRUCK: ["Heavy truck", "heavy-truck", "Large deliveries"],
 } as const;
 type Category = keyof typeof types;
 type Result = {
@@ -22,6 +22,8 @@ type Result = {
     estimateZar: number;
     rating: number | null;
     breakdown: Record<string, number>;
+    listing: string;
+    providerGroup: number;
     provider: string;
     category: Exclude<Category, "ANY">;
     pickupBandKm: number;
@@ -47,6 +49,9 @@ function Photo({ file }: { file: File }) {
 }
 
 export default function Market() {
+  const { hash } = useLocation();
+  const [selected, select] = useState<string[]>([]);
+  const [move, setMove] = useState<object>({});
   const [category, choose] = useState<Category>("ANY");
   const [from, setFrom] = useState<Place | null>(null);
   const [to, setTo] = useState<Place | null>(null);
@@ -77,19 +82,20 @@ export default function Market() {
     setPending(true);
     try {
       const point = (place: Place) => ({ lat: place.lat, lng: place.lng });
+      const criteria = {
+        origin: point(from),
+        destination: point(to),
+        category,
+        pickup,
+        weightKg: Number(data.get("weight")) || null,
+        volumeM3: Number(data.get("volume")) || null,
+        assistance: data.has("assistance"),
+        covered: data.has("covered"),
+      };
       const response = await fetch("/api/v1/market/search", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-TAMP-Request": "1" },
-        body: JSON.stringify({
-          origin: point(from),
-          destination: point(to),
-          category,
-          pickup,
-          weightKg: Number(data.get("weight")) || null,
-          volumeM3: Number(data.get("volume")) || null,
-          assistance: data.has("assistance"),
-          covered: data.has("covered"),
-        }),
+        body: JSON.stringify(criteria),
       });
       if (!response.ok) throw new Error();
       const found: Result = await response.json();
@@ -104,6 +110,13 @@ export default function Market() {
             }) + " SAST"
           : "As soon as possible",
       );
+      setMove({
+        search: criteria,
+        pickupLabel: from.label,
+        deliveryLabel: to.label,
+        notes: data.get("notes"),
+      });
+      select([]);
       setResult(found);
     } catch {
       setError("We couldn’t search right now. Check your connection and try again.");
@@ -111,6 +124,7 @@ export default function Market() {
       setPending(false);
     }
   }
+  if (hash.startsWith("#quote=")) return <GuestQuotes link={hash.slice(7)} />;
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b border-border bg-graphite">
@@ -157,7 +171,7 @@ export default function Market() {
                     className="absolute bottom-[8%] right-[1%] -z-10 h-[58%] w-[49%] object-contain object-bottom drop-shadow-xl motion-safe:animate-in motion-safe:fade-in"
                   />
                   <p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#ffca12]">
-                    Local transport
+                    Independent drivers
                   </p>
                   <h2 className="mt-3 text-[clamp(1.45rem,4vw,3rem)] font-extrabold leading-[1.04] tracking-[-.05em]">
                     What are
@@ -171,7 +185,7 @@ export default function Market() {
                 <h2 className="mb-4 mt-7 text-lg font-extrabold tracking-tight">
                   Choose a vehicle
                 </h2>
-                <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                <div className="grid grid-cols-2 gap-2 sm:gap-3">
                   {(Object.keys(types) as Category[]).map((key) => {
                     const [name, asset, caption] = types[key];
                     return (
@@ -179,7 +193,7 @@ export default function Market() {
                         key={key}
                         type="button"
                         aria-pressed={key === category}
-                        className={`relative min-w-0 rounded-2xl border px-1 py-3 transition hover:border-signal sm:p-4 ${key === category ? "border-signal bg-signal/10 ring-1 ring-signal" : "border-border bg-graphite"}`}
+                        className={`relative min-w-0 rounded-2xl border ${key === "ANY" ? "col-span-2 flex items-center justify-center gap-3 [&_div]:!mt-0 [&_div]:!h-7 [&_svg]:!size-5 [&_span]:!mt-0" : ""} px-1 py-3 transition hover:border-signal sm:p-4 ${key === category ? "border-signal bg-signal/10 ring-1 ring-signal" : "border-border bg-graphite"}`}
                         onClick={() => choose(key)}
                       >
                         {category === key && (
@@ -304,6 +318,7 @@ export default function Market() {
                       <label className="block">
                         Description (optional)
                         <textarea
+                          name="notes"
                           className={input}
                           maxLength={1000}
                           placeholder="A single bed, a desk and four boxes"
@@ -346,8 +361,7 @@ export default function Market() {
                         </div>
                       )}
                       <p className="font-normal text-muted-foreground">
-                        Notes and photos stay on this page. Search uses the route, timing,
-                        measurements and options you select.
+                        Notes and photos are shared only when you send an offer.
                       </p>
                     </div>
                   </details>
@@ -403,7 +417,10 @@ export default function Market() {
                   </strong>
                   Best matches first. Estimates use the higher of the minimum charge and the
                   distance rate. Extras may apply. Confirm availability and final pricing with the
-                  transporter.
+                  driver.
+                </p>
+                <p className="text-sm font-bold">
+                  Choose up to three drivers. Select one vehicle per driver.
                 </p>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {result.vehicles.map((v, i) => (
@@ -453,9 +470,54 @@ export default function Market() {
                           </div>
                         ))}
                       </details>
+                      <button
+                        type="button"
+                        aria-pressed={selected.includes(v.listing)}
+                        disabled={
+                          !selected.includes(v.listing) &&
+                          (selected.length >= 3 ||
+                            result.vehicles.some(
+                              (other) =>
+                                selected.includes(other.listing) &&
+                                other.providerGroup === v.providerGroup,
+                            ))
+                        }
+                        className={
+                          button +
+                          " mt-4 w-full aria-pressed:bg-foreground aria-pressed:text-background"
+                        }
+                        onClick={() =>
+                          select((prev) =>
+                            prev.includes(v.listing)
+                              ? prev.filter((id) => id !== v.listing)
+                              : [...prev, v.listing],
+                          )
+                        }
+                      >
+                        {selected.includes(v.listing) ? "Selected · Remove" : "Select for offer"}
+                      </button>
                     </article>
                   ))}
                 </div>
+                {selected.length > 0 && (
+                  <>
+                    <div id="offer">
+                      <RequestPrice
+                        vehicles={result.vehicles.filter((v) => selected.includes(v.listing))}
+                        move={move}
+                        photos={photos}
+                      />
+                    </div>
+                    <button
+                      onClick={() =>
+                        document.getElementById("offer")?.scrollIntoView({ behavior: "smooth" })
+                      }
+                      className={button + " sticky bottom-4 shadow-lg"}
+                    >
+                      Review selection ({selected.length})
+                    </button>
+                  </>
+                )}
               </>
             ) : (
               <div className="rounded-xl border border-border p-6">
