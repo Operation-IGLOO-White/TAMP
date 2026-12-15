@@ -255,7 +255,24 @@ function TruckCard({
 }) {
   const { authParty } = useTamp();
   const canList = marketDriver(authParty) && authParty?.id === truck.transporterId;
-  const [editing, setEditing] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const pendingOwner = canList && authParty?.verification !== "VERIFIED" && truck.status === "OFFLINE";
+  const editable = pendingOwner || !!authParty?.permissions?.includes("trucks.manage");
+  const [opened, setOpened] = useState(false);
+  const linked = params.get("edit") === truck.id;
+  const editing = editable && (linked || opened);
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (linked && editing) card.current?.scrollIntoView({ block: "start" });
+  }, [linked, editing]);
+  function closeEditor() {
+    setOpened(false);
+    if (linked) {
+      const rest = new URLSearchParams(params);
+      rest.delete("edit");
+      setParams(rest, { replace: true });
+    }
+  }
   const [form, setForm] = useState(() => ({
     status: truck.status,
     registration: truck.registration,
@@ -296,7 +313,7 @@ function TruckCard({
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
-    const invalidMarket = canList && marketError(form.market, form.capacityKg);
+    const invalidMarket = !pendingOwner && canList && marketError(form.market, form.capacityKg);
     if (invalidMarket) return setEditError(invalidMarket);
     const dimensions = [form.lengthM, form.widthM, form.heightM];
     if (dimensions.some(Boolean) && !dimensions.every((value) => value > 0))
@@ -333,7 +350,7 @@ function TruckCard({
       status: form.status,
       registration: form.registration.trim().toUpperCase(),
       bodyType: form.bodyType,
-      market: canList ? form.market : { ...form.market, mode: "OFF" },
+      market: canList && !pendingOwner ? form.market : { ...form.market, mode: "OFF" },
       currentLocation: form.location,
       payloadCapacityKg: form.capacityKg,
       transportDimensions: form.lengthM && form.widthM && form.heightM
@@ -367,7 +384,7 @@ function TruckCard({
           }]
         : [],
       });
-      setEditing(false);
+      closeEditor();
       toast.success("Vehicle settings updated", { description: `${form.registration.toUpperCase()} was saved.` });
     } catch (cause) {
       setEditError(truckRegistrationError(cause));
@@ -379,7 +396,7 @@ function TruckCard({
   const lane = truck.preferredLanes?.[0];
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-graphite shadow-sm">
+    <div ref={card} className="scroll-mt-20 overflow-hidden rounded-xl border border-border bg-graphite shadow-sm">
       {/* Header */}
       <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
         <div className="flex items-start gap-3">
@@ -464,12 +481,14 @@ function TruckCard({
           </Field>
           <Field label="Status" required>
             <select
+              disabled={pendingOwner || truck.status === "RESERVED" || truck.status === "ON_TRIP"}
               value={form.status}
               onChange={(e) =>
                 setForm({ ...form, status: e.target.value as TruckPosting["status"] })
               }
               className={inputCls}
             >
+              {["RESERVED","ON_TRIP"].includes(truck.status) && <option value={truck.status}>{truck.status.replaceAll("_"," ")}</option>}
               <option value="AVAILABLE">Available</option>
               <option value="OFFLINE">Offline</option>
             </select>
@@ -482,7 +501,8 @@ function TruckCard({
               className={inputCls}
             />
           </Field>
-          {canList && <MarketVehicleSettings body={form.bodyType} value={form.market}
+          {pendingOwner && <p className="text-xs text-muted-foreground sm:col-span-2">You can edit this truck while your account is under review. Availability and Market listing unlock after verification.</p>}
+          {canList && !pendingOwner && <MarketVehicleSettings body={form.bodyType} value={form.market}
             onChange={market => setForm({ ...form, market, allowLoadSharing: market.mode !== "MARKET" && form.allowLoadSharing })} />}
           {!isLocal(form.bodyType) && form.market.mode !== "MARKET" && <label className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm"><input type="checkbox" checked={form.allowLoadSharing} onChange={(e) => setForm({ ...form, allowLoadSharing: e.target.checked })} className="size-4 accent-[var(--signal)]" /><span>Allow compatible shared loads<span className="block text-xs text-muted-foreground">Requires cargo volume and separate shared-journey approval.</span></span></label>}
           <Field label="Volume capacity (m³)">
@@ -566,7 +586,7 @@ function TruckCard({
               {saving ? "Saving…" : "Save changes"}
             </button>
             <button
-              onClick={() => setEditing(false)}
+              onClick={() => closeEditor()}
               className="rounded-md border border-border px-4 py-2 text-[11px] font-bold uppercase tracking-widest text-muted-foreground hover:text-foreground"
             >
               Cancel
@@ -588,12 +608,12 @@ function TruckCard({
               {lane ? `Prefers → ${lane.destination}` : "Any destination"}
             </span>
           </div>
-          <button
-            onClick={() => setEditing(true)}
+          {editable && <button
+            onClick={() => setOpened(true)}
             className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-[11px] font-bold uppercase tracking-widest text-foreground hover:bg-steel/40"
           >
             <Pencil className="size-3" /> Edit
-          </button>
+          </button>}
         </div>
       )}
 

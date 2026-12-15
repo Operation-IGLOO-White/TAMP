@@ -24,7 +24,7 @@ import type { Party } from "@/types/domain";
 function TruckDetail() {
   const { truckId } = useParams<{ truckId: string }>();
   const navigateBack = useNavigate();
-  const { trucks, vehicles, maintenance, fuelLogs, parties, matches, loads, trips, disputes, role, me, assignDriver, linkDriver } =
+  const { authParty, trucks, vehicles, maintenance, fuelLogs, parties, matches, loads, trips, disputes, role, me, assignDriver, linkDriver } =
     useTamp();
   const [verificationOverride, setVerificationOverride] = useState<"PENDING" | "VERIFIED" | "REJECTED" | null>(null);
   const [documentReviewOverrides, setDocumentReviewOverrides] = useState<Record<string, "APPROVED" | "REJECTED">>({});
@@ -107,7 +107,7 @@ function TruckDetail() {
 
   return (
     <AppShell>
-      <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-border bg-background/90 px-6 py-4 backdrop-blur-md">
+      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-border bg-background/90 px-6 py-4 backdrop-blur-md">
         <button
           onClick={() => navigateBack(-1)}
           className="text-[10px] font-bold uppercase tracking-widest text-signal"
@@ -117,6 +117,11 @@ function TruckDetail() {
         <BodyTypeIcon type={truck.bodyType} className="size-5 text-muted-foreground" />
         <h1 className="font-mono text-sm font-bold tracking-tight">{truck.registration}</h1>
         <TruckStatusChip status={truck.status} />
+        {me.role === "TRANSPORTER" && me.id === truck.transporterId &&
+          (authParty?.permissions?.includes("trucks.manage") ||
+            ((me.ownerOperator || me.transporterType === "Individual") && me.verification !== "VERIFIED" && truck.status === "OFFLINE")) && (
+          <Link to="/transporter/fleet" search={{edit:truck.id}} className="ml-auto rounded-xl bg-signal px-4 py-2 text-sm font-bold text-signal-foreground">Edit truck</Link>
+        )}
       </div>
 
       <section className="relative overflow-hidden border-b border-border bg-gradient-to-br from-[#f7f7f4] via-white to-[#ecece7] px-5 py-6 text-black sm:px-8">

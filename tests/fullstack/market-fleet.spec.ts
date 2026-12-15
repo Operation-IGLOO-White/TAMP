@@ -43,7 +43,9 @@ print(db_call(seed))
     await expect(button("Freight + Market")).toHaveCount(0);
   }
   await page.reload();
-  await button("Edit").click();
+  await page.getByText("View vehicle profile").click();
+  await page.getByRole("link", {name:"Edit truck"}).click();
+  await expect(page.getByText("Vehicle settings", {exact:true})).toBeVisible();
   await expect(button("Freight only")).toHaveAttribute("aria-pressed", "true");
   await button("Freight + Market").click();
   await button("Save changes").click();

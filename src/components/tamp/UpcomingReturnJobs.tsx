@@ -1,16 +1,5 @@
 import { Link } from "@/lib/nav";
-import { useReturnReservations } from "@/lib/use-return-reservations";
-import { useQuery } from "@tanstack/react-query";
-import { useTamp } from "@/context/TampContext";
-import type { Place } from "@/types/domain";
-
-type Upcoming = {
-  id: string;
-  registration: string;
-  origin: Place;
-  destination: Place;
-  pickupWindow: { from: string; to: string };
-};
+import type { Upcoming } from "@/lib/use-upcoming-jobs";
 const date = (value: string) =>
   new Date(value).toLocaleString("en-ZA", {
     timeZone: "Africa/Johannesburg",
@@ -20,30 +9,9 @@ const date = (value: string) =>
     minute: "2-digit",
     hour12: true,
   });
-export function UpcomingReturnJobs() {
-  const { authParty } = useTamp();
-  const query = useQuery({
-    queryKey: ["driver-upcoming-return-jobs", authParty?.id, authParty?.activeOrganisationId],
-    enabled: authParty?.role === "DRIVER",
-    refetchInterval: 30_000,
-    queryFn: async (): Promise<Upcoming[]> => {
-      const response = await fetch("/api/v1/return-loads/upcoming-driver-jobs", {
-        credentials: "include",
-      });
-      if (!response.ok) throw new Error("Upcoming jobs could not be loaded.");
-      return response.json();
-    },
-  });
-  if (query.isError)
-    return (
-      <p role="alert" className="p-4 text-sm">
-        {query.error.message}{" "}
-        <button className="underline" onClick={() => void query.refetch()}>
-          Retry
-        </button>
-      </p>
-    );
-  if (!query.data?.length) return null;
+export function UpcomingReturnJobs({ jobs }: { jobs: Upcoming[] }) {
+  if (!jobs.length) return null;
+  if (jobs[0]?.loadId) return <UpcomingConfirmedWaybills jobs={jobs} />;
   return (
     <section
       aria-label="Upcoming jobs after current delivery"
@@ -51,9 +19,9 @@ export function UpcomingReturnJobs() {
     >
       <h2 className="text-sm font-bold">
         Upcoming after this delivery{" "}
-        <span className="rounded-full bg-signal/20 px-2">{query.data.length}</span>
+        <span className="rounded-full bg-signal/20 px-2">{jobs.length}</span>
       </h2>
-      {query.data.map((job) => (
+      {jobs.map((job) => (
         <article
           key={job.id}
           className="space-y-2 rounded-xl border border-signal/40 bg-signal/5 p-3 text-sm"
@@ -80,14 +48,7 @@ export function UpcomingReturnJobs() {
   );
 }
 
-export function UpcomingConfirmedWaybills() {
-  const { authParty } = useTamp();
-  const query = useReturnReservations();
-  if (authParty?.role !== "TRANSPORTER") return null;
-  const jobs = (query.data ?? []).filter(
-    (item) => !item.incoming && item.status === "RESERVED" && item.confirmedMatchId,
-  );
-  if (!jobs.length) return null;
+function UpcomingConfirmedWaybills({ jobs }: { jobs: Upcoming[] }) {
   return (
     <section
       className="space-y-3 border-b border-border p-4"
@@ -105,10 +66,10 @@ export function UpcomingConfirmedWaybills() {
         >
           <p className="font-bold">{job.registration}</p>
           <p>
-            {job.planning.origin.label} → {job.planning.destination.label}
+            {job.origin.label} → {job.destination.label}
           </p>
           <p className="text-xs">
-            Pickup {date(job.planning.pickupWindow.from)} SAST · after current delivery
+            Pickup {date(job.pickupWindow.from)} SAST · after current delivery
           </p>
           <p className="font-bold text-signal">Open waybill</p>
         </Link>

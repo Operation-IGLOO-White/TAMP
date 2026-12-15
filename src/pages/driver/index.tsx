@@ -1,6 +1,10 @@
 import { canDriveTrip, driverJobState } from "@/lib/driver-jobs";
 import { hasStartedNavigation } from "@/lib/navigation";
-import { UpcomingConfirmedWaybills, UpcomingReturnJobs } from "@/components/tamp/UpcomingReturnJobs";
+import {JobFilterButton} from "@/components/tamp/JobFilters";
+import {emptyFilters, jobPredicate} from "@/lib/job-filters";
+import {useUpcomingJobs} from "@/lib/use-upcoming-jobs";
+import {useSharedJourneys} from "@/fns/shared-journeys";
+import { UpcomingReturnJobs } from "@/components/tamp/UpcomingReturnJobs";
 import { SharedDriverJobs } from "@/components/tamp/SharedJourneyViews";
 import {
   CheckCircle2,
@@ -19,7 +23,7 @@ import {
   Phone,
   Search,
   ShoppingBag,
-  SlidersHorizontal,
+
   Truck,
   Radio,
   Star,
@@ -323,34 +327,109 @@ function DriverJobs() {
     };
   }, []);
 
-  const counts = {
-    all: jobs.length,
-    "in-transit": jobs.filter((j) => isActiveTrip(j.trip.status)).length,
-    delivered: jobs.filter((j) => !isActiveTrip(j.trip.status)).length,
-  };
-
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return jobs.filter((j) => {
-      if (filter === "in-transit" && !isActiveTrip(j.trip.status)) return false;
-      if (filter === "delivered" && isActiveTrip(j.trip.status)) return false;
-      if (!q) return true;
-      return [
-        j.load.id,
-        j.trip.id,
-        j.load.origin.label,
-        j.load.destination.label,
-        j.owner?.contactName,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase()
-        .includes(q);
+  const [filters, setFilters] = useState(emptyFilters);
+  const upcoming = useUpcomingJobs();
+  const sharedQuery = useSharedJourneys();
+  const accepts = jobPredicate(filters, query);
+  const matchById = new Map(matches.map((m) => [m.id, m]));
+  const nextLoads = new Set(
+    matches.filter((m) => m.returnReservationId || m.parentTripId).map((m) => m.loadId),
+  );
+  const drivers = new Map<string, string>();
+  const contactById = new Map(parties.map((p) => [p.id, p.contactName]));
+  const pickupByLoad = new Map(loads.map((l) => [l.id, l.pickupWindow.from]));
+  function rememberDriver(id?: string | null, name?: string | null) {
+    if (id) drivers.set(id, name || contactById.get(id) || id);
+  }
+  function fits({ trip, load, truck }: Pick<Job, "trip" | "load" | "truck">) {
+    const dispatch = latestDispatchByTrip.get(trip.id);
+    const driver =
+      trip.assignedDriverId ?? (dispatch?.status === "ACCEPTED" ? dispatch.driverId : undefined);
+    rememberDriver(driver);
+    const match = matchById.get(trip.matchId);
+    const events = [...(trip.events ?? [])].reverse();
+    return accepts({
+      stage: trip.status,
+      driver,
+      pickup: load.pickupWindow.from,
+      delivery:
+        events.find((e) => e.status === "DELIVERED")?.at ??
+        events.find((e) => e.status === "COMPLETED")?.at,
+      next: Boolean(match?.returnReservationId || match?.parentTripId),
+      rated: driverRatingsByTrip.has(trip.id),
+      search: [
+        load.id,
+        trip.id,
+        load.origin.label,
+        load.destination.label,
+        truck.registration,
+        contactById.get(load.ownerId) ?? "",
+      ],
     });
-  }, [jobs, filter, query]);
-
-  // Selected job drives the map + tracking panel; default to the first visible.
-  const selected = (selectedId && jobs.find((j) => j.trip.id === selectedId)) || visible[0] || null;
+  }
+  const matchingJobs = jobs.filter(fits);
+  const offers = pendingAssignments.filter(fits);
+  const reservations = upcoming.jobs.filter((r) =>
+    accepts({
+      pickup: r.pickupWindow.from,
+      stage: "SCHEDULED",
+      next: true,
+      search: [r.id, r.loadId ?? "", r.registration, r.origin.label, r.destination.label],
+    }),
+  );
+  const shared = (sharedQuery.data ?? []).flatMap((journey) => {
+    if (
+      !(me.role === "DRIVER" ? journey.isDriver : journey.isTransporter) ||
+      journey.status === "CANCELLED"
+    )
+      return [];
+    rememberDriver(journey.driverId, journey.driverName);
+    return journey.allocations.flatMap((a) => {
+      if (a.status === "CANCELLED") return [];
+      const stops = journey.stops.filter((stop) => stop.loadId === a.loadId);
+      const pickup = stops.find((stop) => stop.kind === "PICKUP");
+      const from = pickup?.place?.label;
+      const to = stops.find((stop) => stop.kind !== "PICKUP")?.place?.label;
+      const delivered = a.status === "DELIVERED";
+      const stage = delivered
+        ? "DELIVERED"
+        : a.pickupProof
+          ? "IN_TRANSIT"
+          : journey.status === "IN_PROGRESS"
+            ? "EN_ROUTE_PICKUP"
+            : "SCHEDULED";
+      if (
+        !accepts({
+          stage,
+          shared: true,
+          next: nextLoads.has(a.loadId),
+          driver: journey.driverId,
+          pickup: pickupByLoad.get(a.loadId) ?? pickup?.arrivalAt,
+          delivery: a.deliveryProof?.at,
+          rated: Boolean(a.rating),
+          search: [
+            a.loadId,
+            a.waybillNumber,
+            journey.id,
+            journey.truck.registration,
+            from ?? "",
+            to ?? "",
+          ],
+        })
+      )
+        return [];
+      return [{ a, journey, from, to, delivered }];
+    });
+  });
+  const byTab = (delivered: boolean) => filter === "all" || (filter === "delivered") === delivered;
+  const visible = matchingJobs.filter((j) => byTab(!isActiveTrip(j.trip.status)));
+  const visibleShared = shared.filter((j) => byTab(j.delivered));
+  const deliveredCount =
+    matchingJobs.filter((j) => !isActiveTrip(j.trip.status)).length +
+    shared.filter((j) => j.delivered).length;
+  const total = matchingJobs.length + shared.length + reservations.length + offers.length;
+  const counts = { all: total, "in-transit": total - deliveredCount, delivered: deliveredCount };
+  const selected = visible.find((j) => j.trip.id === selectedId) ?? visible[0] ?? null;
 
   if (me.role === "DRIVER" && searchParams.get("shared") === "1") {
     return <AppShell><div className="mx-auto w-full max-w-5xl space-y-4 p-4 sm:p-6"><h1 className="text-xl font-bold">My shared jobs</h1><div className="flex gap-2"><button onClick={()=>setSearchParams({})} className="rounded-xl border border-border px-4 py-2">Freight jobs</button><button onClick={()=>setSearchParams({charter:"1"})} className="rounded-xl border border-border px-4 py-2">Charter jobs</button><span className="rounded-xl bg-signal px-4 py-2 text-black">Shared jobs</span></div><SharedDriverJobs /></div></AppShell>;
@@ -375,8 +454,7 @@ function DriverJobs() {
       <div className="flex h-full flex-col lg:flex-row">
         {/* ── Loads list ─────────────────────────────────────────── */}
         <div className="flex w-full shrink-0 flex-col border-b border-border lg:w-[400px] lg:border-b-0 lg:border-r">
-          <UpcomingConfirmedWaybills />
-          <UpcomingReturnJobs />
+
           <div className="border-b border-border p-4 sm:p-5">
             <div className="mb-3 flex items-center justify-between gap-3">
               <h1 className="text-xl font-extrabold tracking-tight">My jobs</h1>
@@ -460,7 +538,12 @@ function DriverJobs() {
                 return (
                   <button
                     key={key}
-                    onClick={() => setFilter(key)}
+                    onClick={() => {
+                      setFilter(key);
+                      if (key !== filter) setFilters(current => ({...current,
+                        stage:key==="all"|| (key==="delivered") !== (current.stage==="DELIVERED") ? "" : current.stage,
+                        rating:"",actual:false}));
+                    }}
                     className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                       on
                         ? "bg-signal text-signal-foreground"
@@ -478,14 +561,30 @@ function DriverJobs() {
                   </button>
                 );
               })}
-              <span className="ml-auto grid size-8 place-items-center rounded-lg border border-border text-muted-foreground">
-                <SlidersHorizontal className="size-4" />
-              </span>
+              <JobFilterButton value={filters} delivered={filter==="delivered"}
+                drivers={me.role==="TRANSPORTER" && !me.ownerOperator && me.transporterType!=="Individual"?drivers:null}
+                onApply={value=>{
+                  setFilters(value);
+                  if(value===emptyFilters || (!value.stage && !value.rating && (filters.stage || filters.rating)))setFilter("all");
+                  else if(value.stage || value.rating)setFilter(value.stage==="DELIVERED" || value.rating?"delivered":"in-transit");
+                }}/>
             </div>
           </div>
 
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
-            {pendingAssignments.map(({ trip, load, truck }) => (
+            {upcoming.query.isError && <button className="text-sm text-danger" onClick={()=>void upcoming.query.refetch()}>Upcoming jobs could not be loaded. Retry</button>}
+            {filter!=="delivered" && <UpcomingReturnJobs jobs={reservations}/>}
+            {sharedQuery.isError && <button className="text-sm text-danger" onClick={()=>void sharedQuery.refetch()}>Shared jobs could not be loaded. Retry</button>}
+            {visibleShared.map(({journey,a,from,to,delivered})=>(
+              <Link key={a.waybillNumber} className="block space-y-2 rounded-2xl border border-border bg-card p-4 text-sm shadow-sm"
+                to={me.role==="DRIVER"?"/driver?shared=1":delivered?"/transporter/history":"/transporter/dispatch"}>
+                <div className="text-xs font-bold text-muted-foreground">Shared load · {journey.truck.registration}</div>
+                <div className="font-bold">{from} → {to}</div>
+                <div className="break-all text-xs">{a.waybillNumber} · {a.status.replaceAll("_"," ")}</div>
+                {delivered && <div>{a.rating ? a.rating.driverStars+" / 5":"Not yet rated"}</div>}
+              </Link>
+            ))}
+            {filter!=="delivered" && offers.map(({ trip, load, truck }) => (
               <article
                 key={`offer-${trip.id}`}
                 className="rounded-2xl border border-signal/50 bg-signal/5 p-4 shadow-sm"
@@ -522,14 +621,12 @@ function DriverJobs() {
                 </div>
               </article>
             ))}
-            {visible.length === 0 ? (
+            {counts[filter] === 0 ? (
               <div className="rounded-2xl border border-dashed border-border bg-graphite/40 p-10 text-center">
                 <MapPin className="mx-auto mb-3 size-8 text-muted-foreground" />
                 <p className="text-sm text-muted-foreground">
-                  {jobs.length === 0
-                    ? pendingAssignments.length
-                      ? "Accept an assignment above to add it to My Jobs."
-                      : "No job has been assigned to you. Your dispatcher will send new work here."
+                  {jobs.length === 0 && !sharedQuery.data?.length && !upcoming.jobs.length && !pendingAssignments.length
+                    ? "No job has been assigned to you. Your dispatcher will send new work here."
                     : "No jobs match your filters."}
                 </p>
               </div>
