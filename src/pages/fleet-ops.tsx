@@ -1,3 +1,4 @@
+import { marketDriver } from "@/lib/market-fleet";
 import { useQuery } from "@tanstack/react-query";
 import { getReturnReservations } from "@/fns/return-loads";
 import { ReturnLoadTimeline } from "@/components/tamp/ReturnLoadTimeline";
@@ -50,7 +51,8 @@ function FleetOpsPage() {
 
   return (
     <AppShell>
-      <PageHeader title="Fleet Management" />
+      <PageHeader title={marketDriver(store.authParty) ? "My Vehicle" : "Fleet Management"}
+        actions={marketDriver(store.authParty) && <Link to="/transporter/fleet" className="text-sm font-semibold">Vehicle details</Link>} />
 
       <div className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6 lg:px-8">
         {trucks.length === 0 ? (

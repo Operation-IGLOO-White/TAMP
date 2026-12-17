@@ -1,3 +1,4 @@
+import { marketDriver } from "@/lib/market-fleet";
 import { canDriveTrip, driverJobState } from "@/lib/driver-jobs";
 import { hasStartedNavigation } from "@/lib/navigation";
 import {JobFilterButton} from "@/components/tamp/JobFilters";
@@ -95,6 +96,7 @@ type FilterKey = "all" | "in-transit" | "delivered";
 function DriverJobs() {
   const {
     me,
+    authParty,
     trucks,
     matches,
     loads,
@@ -278,6 +280,18 @@ function DriverJobs() {
       setDeclineReason("");
     }
   };
+  const takeTrip = async (tripId: string) => {
+    if (dispatchLock.current) return;
+    dispatchLock.current = true;
+    setDispatchBusy(tripId);
+    try {
+      await updateDispatch(tripId, "ASSIGN", { driverEmail: me.email });
+    } finally {
+      dispatchLock.current = false;
+      setDispatchBusy(null);
+    }
+  };
+
   const activeTripIds = useMemo(
     () => jobs.filter((job) => job.canDrive && isActiveTrip(job.trip.status)).map((job) => job.trip.id),
     [jobs],
@@ -484,6 +498,10 @@ function DriverJobs() {
               )}
               </div>
             </div>
+            {marketDriver(authParty) && <nav aria-label="Job records" className="mb-3 flex flex-wrap gap-2 text-xs font-semibold">
+              <Link className="rounded-lg border border-border px-3 py-2" to="/transporter/history">History</Link>
+              <Link className="rounded-lg border border-border px-3 py-2" to="/transporter/market">Market jobs</Link>
+            </nav>}
             {me.role === "DRIVER" && <div className="mb-3 flex flex-wrap gap-2">
               <span aria-current="page" className="rounded-lg bg-signal px-3 py-2 text-sm font-semibold text-signal-foreground">Freight jobs</span>
               <button type="button" className="rounded-lg border border-border px-3 py-2 text-sm font-semibold"
@@ -632,8 +650,8 @@ function DriverJobs() {
               </div>
             ) : (
               visible.map((job) => (
+                <div key={job.trip.id} className="space-y-1">
                 <LoadCard
-                  key={job.trip.id}
                   job={job}
                   selected={selected?.trip.id === job.trip.id}
                   onSelect={() => {
@@ -643,6 +661,16 @@ function DriverJobs() {
                   }}
                   rating={driverRatingsByTrip.get(job.trip.id)}
                 />
+                {marketDriver(authParty) && authParty?.permissions?.includes("dispatch.manage") &&
+                  job.truck.transporterId === me.id && job.trip.status === "SCHEDULED" &&
+                  !["ACCEPTED", "OFFERED"].includes(latestDispatchByTrip.get(job.trip.id)?.status ?? "") && (
+                    <button type="button" disabled={dispatchBusy !== null}
+                      onClick={() => void takeTrip(job.trip.id)}
+                      className="min-h-10 w-full rounded-lg bg-signal px-3 text-sm font-bold text-signal-foreground disabled:opacity-50">
+                      {dispatchBusy === job.trip.id ? "Assigning…" : "Assign to myself"}
+                    </button>
+                  )}
+                </div>
               ))
             )}
           </div>

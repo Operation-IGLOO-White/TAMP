@@ -35,6 +35,16 @@ print(db_call(seed))
   });
   expect(result.ok(), await result.text()).toBeTruthy();
   await page.goto("/transporter/fleet");
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  const sidebar = page.getByRole("complementary").filter({ has: page.getByRole("link", { name: "My Vehicle", exact: true }) });
+  await expect(sidebar.getByRole("link")).toHaveText(["Home", /Find Work/, /My Jobs/, "My Vehicle", "Earnings", "Messages"]);
+  await sidebar.getByRole("link", { name: /Find Work/ }).click();
+  await page.getByRole("link", { name: "TAMP Market", exact: true }).click();
+  await expect(page.getByText("Market jobs and offers")).toBeVisible();
+  await page.goto("/driver");
+  await expect(page.getByRole("navigation", { name: "Job records" }).getByRole("link", { name: "History" })).toBeVisible();
+  await page.goto("/transporter/fleet");
+  await expect(page.getByRole("link", { name: "Compliance", exact: true })).toBeVisible();
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("Add vehicle").click();
   for (const type of ["Panel van", "Mini truck", "Bakkie"]) {

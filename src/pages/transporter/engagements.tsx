@@ -1,3 +1,4 @@
+import { marketDriver } from "@/lib/market-fleet";
 import { useReturnLoads } from "@/lib/use-return-loads";
 import { useContractLoads } from "@/components/tamp/contracts/contract-loads";
 import { ContractFilter } from "@/components/tamp/contracts/ContractFilter";
@@ -143,7 +144,11 @@ function EngagementsPage() {
 
   return (
     <AppShell>
-      <PageHeader title="Engagements" />
+      <PageHeader title={marketDriver(authParty) ? "Find Work" : "Engagements"} />
+      {marketDriver(authParty) && <div className="flex flex-wrap gap-2 px-4 pt-4 sm:px-6">
+        <span className="rounded-lg bg-signal px-3 py-2 text-sm font-semibold text-signal-foreground">Freight & charter</span>
+        <Link to="/transporter/market" className="rounded-lg border border-border px-3 py-2 text-sm font-semibold">TAMP Market</Link>
+      </div>}
       <div className="px-4 pt-4 sm:px-6"><ContractFilter loads={allLoads} /></div>
 
       <div className="space-y-5 p-4 sm:p-6">

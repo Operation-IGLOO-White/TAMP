@@ -194,9 +194,25 @@ const NAV_BY_ROLE: Record<Role, NavItem[]> = {
   ],
 };
 
+const INDIVIDUAL_NAV: NavItem[] = [
+  { to: "/transporter", label: "Home", icon: LayoutDashboard, exact: true, permission: "trucks.read" },
+  { to: "/transporter/engagements", label: "Find Work", icon: RouteIcon, permission: "matches.read" },
+  { to: "/driver", label: "My Jobs", icon: PackageCheck, permission: "trips.read" },
+  { to: "/transporter/fleet", label: "My Vehicle", icon: Truck, permission: "trucks.read" },
+  { to: "/transporter/earnings", label: "Earnings", icon: WalletCards, permission: "finance.read" },
+  { to: "/messages", label: "Messages", icon: MessageCircle, permission: "messages.read" },
+];
+
+function transporterNavigation(role: Role, party: ReturnType<typeof useTamp>["authParty"]) {
+  const items = marketDriver(party)
+    ? INDIVIDUAL_NAV
+    : NAV_BY_ROLE[role].filter(item => item.to !== "/transporter/market");
+  return permittedNavigation(items, party);
+}
+
 export function Sidebar() {
   const { role, authParty, sidebarCollapsed, toggleSidebar } = useTamp();
-  const nav = permittedNavigation(NAV_BY_ROLE[role], authParty).filter(item => item.to !== "/transporter/market" || marketDriver(authParty));
+  const nav = transporterNavigation(role, authParty);
   const counts = useSidebarCounts();
   const navigate = useNavigate();
   const location = useLocation();
@@ -293,7 +309,7 @@ export function Sidebar() {
 
 export function MobileNavigation({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { role, authParty } = useTamp();
-  const navigation = permittedNavigation(NAV_BY_ROLE[role], authParty).filter(item => item.to !== "/transporter/market" || marketDriver(authParty));
+  const navigation = transporterNavigation(role, authParty);
   const counts = useSidebarCounts(false);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
     readOpenGroups(`tamp.sidebar.groups.mobile.${role}`),
@@ -397,6 +413,7 @@ function useSidebarCounts(playSound = true): Record<string, number> {
   const passengerCount = useCharterEngagements().data ?? 0;
   const marketCount = useMarketInbox(me.id, marketDriver(authParty)).data?.filter(q => activeJob(q) || q.offers[0]?.state === "TRANSPORTER").length ?? 0;
   const returnMatchCount = useReturnLoads(role === "TRANSPORTER").data?.total ?? 0;
+  const individual = marketDriver(authParty);
   const counts = useMemo(() => {
     const latestDispatch = new Map<string, (typeof dispatches)[number]>();
     for (const assignment of dispatches) {
@@ -422,6 +439,12 @@ function useSidebarCounts(playSound = true): Record<string, number> {
         if (trip.status !== "SCHEDULED") return false;
         return latestDispatch.get(trip.id)?.status !== "ACCEPTED";
       }).length;
+      if (individual) {
+        return {
+          "/transporter/engagements": engagementCount + passengerCount + returnMatchCount + marketCount,
+          "/driver": dispatchCount,
+        };
+      }
       return {
         "/transporter/market": marketCount,
         "/transporter/engagements": engagementCount + passengerCount + returnMatchCount,
@@ -460,7 +483,7 @@ function useSidebarCounts(playSound = true): Record<string, number> {
       };
     }
     return {};
-  }, [dispatches, matches, me.id, role, trips, parties, trucks, vehicles, disputes, loads, passengerCount, returnMatchCount, marketCount]);
+  }, [dispatches, matches, me.id, role, trips, parties, trucks, vehicles, disputes, loads, passengerCount, returnMatchCount, marketCount, individual]);
   const total = Object.values(counts).reduce((sum, value) => sum + value, 0);
   const previous = useRef<number | null>(null);
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { Link } from "@/lib/nav";
 import { MarketTotals } from "@/components/tamp/MarketFinance";
 import { Navigate } from "react-router-dom";
 import { marketDriver } from "@/lib/market-fleet";
@@ -14,7 +15,7 @@ export default function MarketInbox() {
   return (
     <AppShell>
       <PageHeader
-        title="TAMP Market"
+        title="Find Work"
         actions={
           <button
             disabled={inbox.isFetching}
@@ -26,6 +27,10 @@ export default function MarketInbox() {
         }
       />
       <div className="space-y-5 p-4 sm:p-6">
+        <div className="flex flex-wrap gap-2">
+          <Link to="/transporter/engagements" className="rounded-lg border border-border px-3 py-2 text-sm font-semibold">Freight & charter</Link>
+          <span className="rounded-lg bg-signal px-3 py-2 text-sm font-semibold text-signal-foreground">TAMP Market</span>
+        </div>
         <h2 className="text-xl font-bold">Market jobs and offers</h2>
         <MarketTotals rows={rows} />
         {inbox.isError ? (

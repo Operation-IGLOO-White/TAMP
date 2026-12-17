@@ -133,7 +133,7 @@ function FleetPage() {
   return (
     <AppShell>
       <PageHeader
-        title={isDriver ? "My Vehicles" : activeOnly ? "Active Vehicles" : "All Vehicles"}
+        title={marketDriver(authParty) ? "My Vehicle" : isDriver ? "My Vehicles" : activeOnly ? "Active Vehicles" : "All Vehicles"}
         actions={canManageFleet && !ownerOperatorAtLimit ? (
           <button
             onClick={() => setAdding((a) => !a)}
@@ -144,6 +144,15 @@ function FleetPage() {
           </button>
         ) : undefined}
       />
+
+      {marketDriver(authParty) && trucks.length > 0 && (
+        <div className="flex flex-wrap gap-2 px-4 pt-4 sm:px-6">
+          {([["compliance", "Compliance"], ["maintenance", "Maintenance"]] as const).map(([tab, label]) => (
+            <Link key={tab} to="/transporter/fleet-ops" search={{ tab }}
+              className="rounded-lg border border-border px-3 py-2 text-sm font-semibold">{label}</Link>
+          ))}
+        </div>
+      )}
 
       <p className="border-b border-border px-6 py-3 text-xs text-muted-foreground">
         Your vehicles stay registered — no need to re-post. Edit an available vehicle’s{" "}
