@@ -39,10 +39,10 @@ test("guest can compare local vehicles, then edit the same move", async ({ page,
   await submit.click();
   expect((await request).postData()).not.toContain("Two crates");
   await expect(page.getByRole("heading", { name: "Nearby transport" })).toBeVisible();
-  await expect(page.getByText(/850 kg payload/).first()).toBeVisible();
-  const card = page.locator("article").first();
-  await expect(card).toContainText("/100 match");
-  await expect(card).toContainText("Est. R");
+  await expect(page.getByText(/850 kg/).first()).toBeVisible();
+  const card = page.getByRole("table").locator("tbody tr").first();
+  await expect(card).toContainText("/100");
+  await expect(card).toContainText("R");
   await card.getByText("Why this match?").click();
   await expect(card.getByText(/suitability/i)).toBeVisible();
   await page.getByText("Edit search").click();
@@ -63,11 +63,13 @@ test("guest can compare local vehicles, then edit the same move", async ({ page,
   await page.getByLabel("Weight (kg)").fill("800");
   await submit.click();
   await page
-    .locator("article")
+    .getByRole("table")
+    .locator("tbody tr")
     .filter({ hasText: "Individual driver" })
     .first()
     .getByText("Select for offer")
     .click();
+  await expect(page.locator("#offer")).toBeFocused();
   await page.getByText("Offer my own price").click();
   await page.getByLabel(/Your price/).fill("450");
   await page.getByLabel("Your name").fill("Mpho");
@@ -93,8 +95,12 @@ test("guest can compare local vehicles, then edit the same move", async ({ page,
   await expect(carrier.getByText("Waiting for customer")).toBeVisible();
   await page.reload();
   await page.getByText("Accept price").click();
-  await expect(page.getByText("Price agreed", { exact: true })).toBeVisible();
-  await expect(page.getByText("Booked", { exact: true })).toBeVisible();
+  await expect(page.getByText("Agreed price", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Booked", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Save link on this device" }).click();
+  await page.getByRole("link", { name: "Back to Market" }).click();
+  await page.getByRole("link", { name: "Open saved Market request" }).click();
+  await expect(page.getByRole("heading", { name: "Your booking" })).toBeVisible();
   await page.getByRole("button", { name: "View waybill" }).click();
   const waybill = page.getByRole("dialog", { name: "Market waybill" });
   await expect(waybill).toContainText("Mpho");

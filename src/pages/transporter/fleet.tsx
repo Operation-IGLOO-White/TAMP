@@ -265,6 +265,9 @@ function TruckCard({
   const { authParty } = useTamp();
   const canList = marketDriver(authParty) && authParty?.id === truck.transporterId;
   const [params, setParams] = useSearchParams();
+  const reviewStatus = vehicle?.verification ?? truck.vehicleVerification;
+  const awaitingReview = reviewStatus === "PENDING" || reviewStatus === "UNVERIFIED";
+  const reviewLabel = awaitingReview ? "Awaiting review" : reviewStatus === "REJECTED" ? "Review unsuccessful" : null;
   const pendingOwner = canList && authParty?.verification !== "VERIFIED" && truck.status === "OFFLINE";
   const editable = pendingOwner || !!authParty?.permissions?.includes("trucks.manage");
   const [opened, setOpened] = useState(false);
@@ -433,7 +436,11 @@ function TruckCard({
             )}
           </div>
         </div>
-        <TruckStatusChip status={truck.status} />
+        {reviewLabel ? (
+          <span className="rounded-full border border-signal/40 bg-signal/10 px-2.5 py-1 text-center text-[10px] font-bold">
+            {reviewLabel}
+          </span>
+        ) : <TruckStatusChip status={truck.status} />}
       </div>
 
       <Link
@@ -628,7 +635,16 @@ function TruckCard({
 
       {/* Best match */}
       <div className="border-t border-border p-4">
-        {truck.status !== "AVAILABLE" ? (
+        {reviewLabel ? (
+          <div className="rounded-lg border border-signal/30 bg-signal/5 p-3 text-xs">
+            <p className="font-semibold">{reviewLabel}</p>
+            <p className="mt-1 text-muted-foreground">
+              {awaitingReview
+                ? "Your vehicle can receive matches once its compliance review is approved."
+                : "Check your vehicle documents and review status before this vehicle can receive matches."}
+            </p>
+          </div>
+        ) : truck.status !== "AVAILABLE" ? (
           <p className="text-center text-[11px] text-muted-foreground">
             {truck.status === "RESERVED" ? "Reserved for a scheduled trip." : "Not open for matching."}
           </p>
@@ -818,9 +834,9 @@ function AddTruckForm({
         licenceNumber: form.licenceNumber.trim().toUpperCase(),
         licenceExpiry: form.licenceExpiry,
       });
-      toast.success("Truck registered", {
+      toast.success("Vehicle submitted for review", {
         id: toastId,
-        description: `${registration} was added to your fleet.`,
+        description: `${registration} can receive matches after approval.`,
       });
       onDone();
     } catch (cause) {

@@ -432,6 +432,7 @@ function useSidebarCounts(playSound = true): Record<string, number> {
         if (match.status === "OFFERED") return ["POSTED", "MATCHED"].includes(load.status);
         if (match.status === "ACCEPTED") return ["POSTED", "MATCHED"].includes(load.status);
         return match.status === "SUGGESTED" && truck.status === "AVAILABLE"
+          && (!truck.vehicleVerification || truck.vehicleVerification === "VERIFIED")
           && !requestedLoadIds.has(load.id)
           && displayStatusForLoad(load, matches, trips, disputes) === "POSTED";
       }).length;

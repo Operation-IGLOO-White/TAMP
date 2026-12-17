@@ -58,7 +58,11 @@ export function MarketWaybill({ quote, job }: { quote: Quote; job: Booking }) {
               <header className="space-y-4 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className={heading}>TAMP Market</p>
+                    <img
+                      src="/tamp-logo-transparent.webp"
+                      alt="TAMP"
+                      className="mb-2 h-7 w-auto object-contain"
+                    />
                     <h2 className="text-2xl font-extrabold italic tracking-tighter">WAYBILL</h2>
                   </div>
                   <strong className="rounded-md bg-signal/20 px-2 py-1 text-xs uppercase">
@@ -102,7 +106,7 @@ export function MarketWaybill({ quote, job }: { quote: Quote; job: Booking }) {
                 {quote.notes && <p className="whitespace-pre-wrap">{quote.notes}</p>}
               </section>
               <section className={section}>
-                <h3 className={heading}>Job history</h3>
+                <h3 className={heading}>Trip timeline</h3>
                 <ol className="space-y-2 text-xs">
                   {job.events.map((e) => (
                     <li key={e.stage} className="flex flex-wrap justify-between gap-1">
@@ -120,7 +124,7 @@ export function MarketWaybill({ quote, job }: { quote: Quote; job: Booking }) {
                   </p>
                 )}
               </section>
-              <footer className={section}>
+              <footer className={section + " bg-signal/15"}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className={heading}>Agreed price</span>
                   <strong className="font-mono text-xl">{money(job.price)}</strong>

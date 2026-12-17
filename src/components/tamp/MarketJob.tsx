@@ -50,8 +50,9 @@ function RouteMap({ quote, job, token }: Props) {
     if (!el.current) return;
     const m = L.map(el.current, { scrollWheelZoom: false });
     map.current = m;
-    L.tileLayer("https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png", {
-      attribution: "© OpenStreetMap contributors © CARTO",
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
     })
       .on("tileerror", () => fail(true))
       .addTo(m);
@@ -105,7 +106,9 @@ function RouteMap({ quote, job, token }: Props) {
   return (
     <div className="space-y-2 text-xs">
       <div ref={el} className="relative z-0 h-56 rounded-xl" aria-label="Trip map" />
-      {failed && <p>Map tiles unavailable. Check your connection.</p>}
+      {failed && (
+        <p>Street map unavailable. The route and any reported driver location are still shown.</p>
+      )}
       {pos ? (
         <p className={stale ? "text-danger" : ""}>
           {stale ? "Location may be outdated. " : ""}Last driver position · {stamp(pos.at)}
@@ -232,16 +235,24 @@ export function MarketJob(props: Props) {
   }
   const target = index < 3 ? quote.search.origin : quote.search.destination;
   return (
-    <div className="space-y-3 rounded-xl border border-border bg-background p-4">
+    <section className="space-y-4 rounded-xl border border-border bg-card p-4 text-foreground">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-lg font-black">{labels[index] ?? "Cancelled"}</h3>
         <MarketWaybill job={job} quote={quote} />
       </div>
-      <p>
-        {job.stage !== "CANCELLED" && <span className="mr-2 text-xs font-bold">Price agreed</span>}
-        {job.name} · {job.registration} ·{" "}
-        {(job.price / 100).toLocaleString("en-ZA", { style: "currency", currency: "ZAR" })}
-      </p>
+      <div className="grid grid-cols-2 gap-3 rounded-lg bg-steel/30 p-3">
+        <div>
+          <p className="text-xs text-muted-foreground">Assigned driver</p>
+          <strong>{job.name}</strong>
+          <p className="font-mono text-xs">{job.registration}</p>
+        </div>
+        <div className="text-right">
+          <p className="text-xs text-muted-foreground">Agreed price</p>
+          <strong className="font-mono text-lg">
+            {(job.price / 100).toLocaleString("en-ZA", { style: "currency", currency: "ZAR" })}
+          </strong>
+        </div>
+      </div>
       {!token && active && split && (
         <p className="text-xs text-muted-foreground">
           After commission ·{" "}
@@ -278,12 +289,18 @@ export function MarketJob(props: Props) {
         <MarketBill invoice={job.invoice} token={token} refId={quote.id} refresh={refresh} />
       )}
       {index >= 0 && (
-        <progress
-          className="block w-full accent-signal"
-          max={6}
-          value={index}
-          aria-label="Job progress"
-        />
+        <div className="space-y-2" aria-label="Job progress">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span>{labels[index]}</span>
+            <span className="font-mono">{Math.round((index / (steps.length - 1)) * 100)}%</span>
+          </div>
+          <progress
+            className="block h-2 w-full accent-signal"
+            max={steps.length - 1}
+            value={index}
+            aria-label="Job progress"
+          />
+        </div>
       )}
       {active && <RouteMap {...props} />}
       {sharing && (
@@ -387,6 +404,6 @@ export function MarketJob(props: Props) {
           {error}
         </p>
       )}
-    </div>
+    </section>
   );
 }

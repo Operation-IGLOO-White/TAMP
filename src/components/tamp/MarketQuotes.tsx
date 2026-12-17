@@ -1,5 +1,6 @@
+import { marketLinkStorageKey, readSavedMarketLink } from "@/lib/market-guest-link";
 import { MarketJob } from "./MarketJob";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { marketApi, type Listing, type Quote } from "@/lib/market-quotes";
@@ -29,6 +30,11 @@ export function RequestPrice({
 }) {
   const navigate = useNavigate();
   const [code, setCode] = useState<string | null>(null);
+  const [digits, setDigits] = useState("");
+  const otp = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (code !== null) otp.current?.focus();
+  }, [code]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [custom, setCustom] = useState(false);
@@ -142,17 +148,38 @@ export function RequestPrice({
           <div>
             <label>
               Enter the six-digit code sent to your email
-              <input
-                className={field}
-                name="code"
-                pattern="[0-9]{6}"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                required
-              />
+              <span className="relative mt-2 flex w-fit max-w-full gap-1.5 sm:gap-2">
+                {Array.from({ length: 6 }, (_, index) => (
+                  <span
+                    key={index}
+                    aria-hidden="true"
+                    className={`grid size-10 place-items-center rounded-lg border bg-background font-mono text-lg font-bold sm:size-12 ${index === digits.length ? "border-signal" : "border-border"}`}
+                  >
+                    {digits[index] ?? ""}
+                  </span>
+                ))}
+                <input
+                  ref={otp}
+                  className="absolute inset-0 h-full w-full cursor-text opacity-0"
+                  name="code"
+                  pattern="[0-9]{6}"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  required
+                  value={digits}
+                  onChange={(event) => setDigits(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                />
+              </span>
             </label>
             {code && <p>Development code {code}</p>}
-            <button className="mt-2 underline" type="button" onClick={() => setCode(null)}>
+            <button
+              className="mt-2 underline"
+              type="button"
+              onClick={() => {
+                setCode(null);
+                setDigits("");
+              }}
+            >
               Change email or resend code
             </button>
           </div>
@@ -212,7 +239,7 @@ function Offer({
     }
   }
   return (
-    <section className="space-y-3 border-t border-border py-4">
+    <section className="space-y-3 rounded-xl border border-border bg-card p-4 text-foreground">
       <div className="flex flex-wrap justify-between gap-2">
         <h3 className="font-bold">
           {vehicle.provider} · {vehicle.registration || vehicle.category.replaceAll("_", " ")}
@@ -229,7 +256,10 @@ function Offer({
                   : state.toLowerCase()}
         </strong>
       </div>
-      <p className="font-mono text-2xl font-bold">{rand(last.price / 100)}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-signal/15 px-3 py-2">
+        <span className="text-xs font-semibold uppercase tracking-wide">Current offer</span>
+        <p className="font-mono text-2xl font-bold">{rand(last.price / 100)}</p>
+      </div>
       {offer.split && (
         <p className="text-sm">
           Commission {Number((offer.split.rate * 100).toFixed(3))}% · {rand(offer.split.fee / 100)}{" "}
@@ -354,59 +384,78 @@ export function QuotePanel({
     </>
   );
   return (
-    <article className="app-surface space-y-3 p-5 text-sm [overflow-wrap:anywhere]">
-      {!quote.booking && <p className="font-mono text-xs text-muted-foreground">{quote.id}</p>}
-      <h2 className="text-base font-bold">
-        {quote.pickup} → {quote.delivery}
-      </h2>
-      <p>
-        {s.pickup ? date(s.pickup) : "As soon as possible"}
-        {s.weightKg ? " · " + s.weightKg + " kg" : ""}
-        {s.volumeM3 ? " · " + s.volumeM3 + " m³" : ""}
-        {s.assistance ? " · Loading help" : ""}
-        {s.covered ? " · Covered vehicle" : ""}
-      </p>
-      {quote.booking && (
-        <MarketJob quote={quote} job={quote.booking} token={token} refresh={refresh} />
-      )}
-      {quote.booking ? (
-        <details className="border-t border-border pt-3">
-          <summary className="cursor-pointer font-semibold">Cargo photos and price history</summary>
-          <div className="mt-3 space-y-3">
+    <article className="overflow-hidden rounded-xl border border-border bg-paper text-paper-foreground shadow-sm [overflow-wrap:anywhere]">
+      <header className="space-y-2 border-b border-dashed border-paper-foreground/25 p-5">
+        {!quote.booking && <p className="font-mono text-xs text-muted-foreground">{quote.id}</p>}
+        <h2 className="text-base font-bold">
+          {quote.pickup} → {quote.delivery}
+        </h2>
+        <p>
+          {s.pickup ? date(s.pickup) : "As soon as possible"}
+          {s.weightKg ? " · " + s.weightKg + " kg" : ""}
+          {s.volumeM3 ? " · " + s.volumeM3 + " m³" : ""}
+          {s.assistance ? " · Loading help" : ""}
+          {s.covered ? " · Covered vehicle" : ""}
+        </p>
+      </header>
+      <div className="space-y-3 p-4 text-sm sm:p-5">
+        {quote.booking && (
+          <MarketJob quote={quote} job={quote.booking} token={token} refresh={refresh} />
+        )}
+        {quote.booking ? (
+          <details className="border-t border-border pt-3">
+            <summary className="cursor-pointer font-semibold">
+              Cargo photos and price history
+            </summary>
+            <div className="mt-3 space-y-3">
+              {attachments}
+              {quote.offers
+                .find((o) => o.state === "AGREED")
+                ?.history.map((h, i) => (
+                  <div key={i} className="flex flex-wrap justify-between gap-1 text-xs">
+                    <span>
+                      {h.by === "CUSTOMER" ? "Customer" : "Driver"} · {date(h.at)}
+                    </span>
+                    <strong>{rand(h.price / 100)}</strong>
+                  </div>
+                ))}
+            </div>
+          </details>
+        ) : (
+          <>
+            {quote.notes && <p>{quote.notes}</p>}
             {attachments}
-            {quote.offers
-              .find((o) => o.state === "AGREED")
-              ?.history.map((h, i) => (
-                <div key={i} className="flex flex-wrap justify-between gap-1 text-xs">
-                  <span>
-                    {h.by === "CUSTOMER" ? "Customer" : "Driver"} · {date(h.at)}
-                  </span>
-                  <strong>{rand(h.price / 100)}</strong>
-                </div>
-              ))}
-          </div>
-        </details>
-      ) : (
-        <>
-          {quote.notes && <p>{quote.notes}</p>}
-          {attachments}
-          {quote.offers.map((o) => (
-            <Offer
-              key={o.vehicle.listing}
-              refId={quote.id}
-              token={token}
-              offer={o}
-              refresh={refresh}
-            />
-          ))}
-        </>
-      )}
+            {quote.offers.map((o) => (
+              <Offer
+                key={o.vehicle.listing}
+                refId={quote.id}
+                token={token}
+                offer={o}
+                refresh={refresh}
+              />
+            ))}
+          </>
+        )}
+      </div>
     </article>
   );
 }
 
 export function GuestQuotes({ link }: { link: string }) {
   const [id = "", token] = link.split(".");
+  const [copied, setCopied] = useState(false);
+  const [saved, setSaved] = useState(() => readSavedMarketLink() === link);
+  const [linkError, setLinkError] = useState("");
+  function toggleSavedLink() {
+    try {
+      if (saved) localStorage.removeItem(marketLinkStorageKey);
+      else localStorage.setItem(marketLinkStorageKey, link);
+      setSaved(!saved);
+      setLinkError("");
+    } catch {
+      setLinkError("This browser could not save the link. Keep the link from your email.");
+    }
+  }
   const q = useQuery({
     queryKey: ["guest-market", id, token],
     queryFn: () => marketApi<Quote>("requests/" + encodeURIComponent(id), undefined, token),
@@ -416,7 +465,7 @@ export function GuestQuotes({ link }: { link: string }) {
     enabled: !!token,
   });
   return (
-    <main className="mx-auto max-w-3xl space-y-5 px-4 py-8">
+    <main className="mx-auto max-w-4xl space-y-5 px-4 py-8">
       <Link to="/market" className="font-bold">
         Back to Market
       </Link>
@@ -425,6 +474,39 @@ export function GuestQuotes({ link }: { link: string }) {
         {q.data?.booking
           ? "Keep this link private. You can track the job here and review it for seven days after it closes."
           : "Keep this private link to review replies without signing in. Offers expire within 48 hours or at pickup, whichever comes first."}
+      </p>
+      {q.data && (
+        <button
+          type="button"
+          className="rounded-lg border border-border px-3 py-2 text-sm font-semibold"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(window.location.href);
+              setCopied(true);
+            } catch {
+              setLinkError("Copy the private link from your browser’s address bar.");
+            }
+          }}
+        >
+          {copied ? "Private link copied" : "Copy private tracking link"}
+        </button>
+      )}
+      {q.data && (
+        <button
+          type="button"
+          className="ml-2 rounded-lg border border-border px-3 py-2 text-sm font-semibold"
+          onClick={toggleSavedLink}
+        >
+          {saved ? "Remove saved link" : "Save link on this device"}
+        </button>
+      )}
+      {linkError && (
+        <p role="status" className="text-sm">
+          {linkError}
+        </p>
+      )}
+      <p className="text-xs text-muted-foreground">
+        You can also reopen this page from your Market email.
       </p>
       {!token || q.isError ? (
         <p role="alert">{q.error?.message || "Invalid private link"}</p>

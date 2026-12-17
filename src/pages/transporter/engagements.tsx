@@ -129,7 +129,7 @@ function EngagementsPage() {
       if (!availableTruckIds.has(match.truckPostingId) || requestedLoadIds.has(match.loadId)) continue;
       const load = loadById.get(match.loadId);
       const truck = truckById.get(match.truckPostingId);
-      if (!load || !truck || displayStatusForLoad(load, matches, trips, disputes) !== "POSTED") continue;
+      if (!load || !truck || (truck.vehicleVerification && truck.vehicleVerification !== "VERIFIED") || displayStatusForLoad(load, matches, trips, disputes) !== "POSTED") continue;
       found.push({
         load,
         truck,

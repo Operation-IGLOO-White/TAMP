@@ -1,3 +1,4 @@
+import { readSavedMarketLink } from "@/lib/market-guest-link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronDown, Layers3 } from "lucide-react";
 import { GuestQuotes, RequestPrice } from "@/components/tamp/MarketQuotes";
@@ -50,6 +51,7 @@ function Photo({ file }: { file: File }) {
 
 export default function Market() {
   const { hash } = useLocation();
+  const savedLink = readSavedMarketLink();
   const [selected, select] = useState<string[]>([]);
   const [move, setMove] = useState<object>({});
   const [category, choose] = useState<Category>("ANY");
@@ -63,6 +65,14 @@ export default function Market() {
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [summary, setSummary] = useState("");
+  const offer = useRef<HTMLDivElement>(null);
+  const focusOffer = useRef(false);
+  useEffect(() => {
+    if (!focusOffer.current || !offer.current) return;
+    focusOffer.current = false;
+    offer.current.focus();
+    offer.current.scrollIntoView({ block: "start" });
+  }, [selected]);
   const top = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (result) top.current?.focus();
@@ -124,7 +134,7 @@ export default function Market() {
       setPending(false);
     }
   }
-  if (hash.startsWith("#quote=")) return <GuestQuotes link={hash.slice(7)} />;
+  if (hash.startsWith("#quote=")) return <GuestQuotes key={hash} link={hash.slice(7)} />;
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b border-border bg-graphite">
@@ -144,6 +154,14 @@ export default function Market() {
         </nav>
       </header>
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-10">
+        {savedLink && !result && (
+          <Link
+            className="mb-4 inline-block rounded-xl border border-border bg-card px-4 py-2 text-sm font-bold"
+            to={"/market#quote=" + savedLink}
+          >
+            Open saved Market request
+          </Link>
+        )}
         <h1
           ref={top}
           tabIndex={-1}
@@ -422,86 +440,116 @@ export default function Market() {
                 <p className="text-sm font-bold">
                   Choose up to three drivers. Select one vehicle per driver.
                 </p>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {result.vehicles.map((v, i) => (
-                    <article
-                      key={i}
-                      className="overflow-hidden rounded-2xl border border-border bg-graphite p-5 shadow-sm"
-                    >
-                      <div className="flex flex-wrap justify-between gap-2 text-sm font-bold">
-                        <span className="rounded-full bg-signal px-3 py-1 text-black">
-                          {v.score}/100 match
-                        </span>
-                        <span>
-                          Est.{" "}
-                          {v.estimateZar.toLocaleString("en-ZA", {
-                            style: "currency",
-                            currency: "ZAR",
-                          })}
-                        </span>
-                      </div>
-                      <img
-                        src={`/fleet/tamp-${types[v.category][1]}.webp`}
-                        alt=""
-                        className="my-4 h-40 w-full rounded-xl bg-gradient-to-b from-[#fafafa] to-[#ebeae5] object-contain p-3"
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        Illustration · Within approximately {v.pickupBandKm} km of pickup
-                      </p>
-                      <h2 className="mt-3 text-xl font-bold">{types[v.category][0]}</h2>
-                      <p className="text-sm">
-                        {v.provider} · Verified ·{" "}
-                        {v.rating == null ? "No ratings yet" : v.rating.toFixed(1) + "/5"}
-                      </p>
-                      <p className="my-3 border-y border-border py-3 text-sm">
-                        {v.payloadKg} kg payload ·{" "}
-                        {v.volumeM3 ? v.volumeM3 + " m³" : "Confirm cargo space"}
-                      </p>
-                      <p className="text-xs">
-                        {v.covered ? "Covered" : "Uncovered"} ·{" "}
-                        {v.assistance ? "Loading help available" : "Self-loading"}
-                      </p>
-                      <details className="mt-4 border-t border-border pt-3 text-sm">
-                        <summary className="cursor-pointer font-bold">Why this match?</summary>
-                        {Object.entries(v.breakdown).map(([name, points]) => (
-                          <div key={name} className="mt-2 flex justify-between capitalize">
-                            {name}
-                            <span className="font-mono">{points} pts</span>
-                          </div>
-                        ))}
-                      </details>
-                      <button
-                        type="button"
-                        aria-pressed={selected.includes(v.listing)}
-                        disabled={
-                          !selected.includes(v.listing) &&
+                <p className="text-xs text-muted-foreground sm:hidden">
+                  Swipe the table to compare prices and select an offer.
+                </p>
+                <div className="overflow-x-auto rounded-xl border border-border bg-card">
+                  <table className="w-full min-w-[660px] text-left text-sm">
+                    <thead className="border-b border-border bg-steel/30 text-xs">
+                      <tr>
+                        {["Vehicle", "Capacity and service", "Match", "Estimate", "Offer"].map(
+                          (label) => (
+                            <th key={label} scope="col" className="px-4 py-3">
+                              {label}
+                            </th>
+                          ),
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {result.vehicles.map((v) => {
+                        const chosen = selected.includes(v.listing);
+                        const unavailable =
+                          !chosen &&
                           (selected.length >= 3 ||
                             result.vehicles.some(
                               (other) =>
                                 selected.includes(other.listing) &&
                                 other.providerGroup === v.providerGroup,
-                            ))
-                        }
-                        className={
-                          button +
-                          " mt-4 w-full aria-pressed:bg-foreground aria-pressed:text-background"
-                        }
-                        onClick={() =>
-                          select((prev) =>
-                            prev.includes(v.listing)
-                              ? prev.filter((id) => id !== v.listing)
-                              : [...prev, v.listing],
-                          )
-                        }
-                      >
-                        {selected.includes(v.listing) ? "Selected · Remove" : "Select for offer"}
-                      </button>
-                    </article>
-                  ))}
+                            ));
+                        return (
+                          <tr key={v.listing} className={chosen ? "bg-signal/10" : ""}>
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-3">
+                                <img
+                                  src={`/fleet/tamp-${types[v.category][1]}.webp`}
+                                  alt="Illustrative vehicle"
+                                  className="h-14 w-24 rounded-lg bg-steel/30 object-contain"
+                                />
+                                <div>
+                                  <strong>{types[v.category][0]}</strong>
+                                  <p className="text-xs text-muted-foreground">
+                                    {v.provider} ·{" "}
+                                    {v.rating == null
+                                      ? "No ratings yet"
+                                      : v.rating.toFixed(1) + "/5"}
+                                  </p>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3">
+                              {v.payloadKg} kg ·{" "}
+                              {v.volumeM3 ? v.volumeM3 + " m³" : "Confirm cargo space"}
+                              <p className="text-xs text-muted-foreground">
+                                {v.covered ? "Covered" : "Uncovered"} ·{" "}
+                                {v.assistance ? "Loading help" : "Self-loading"}
+                              </p>
+                            </td>
+                            <td className="px-4 py-3">
+                              <strong>{v.score}/100</strong>
+                              <p className="text-xs text-muted-foreground">
+                                Within ~{v.pickupBandKm} km
+                              </p>
+                              <details className="mt-1 text-xs">
+                                <summary className="cursor-pointer">Why this match?</summary>
+                                {Object.entries(v.breakdown).map(([name, points]) => (
+                                  <p key={name}>
+                                    {name} · {points} pts
+                                  </p>
+                                ))}
+                              </details>
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 font-mono font-bold">
+                              {v.estimateZar.toLocaleString("en-ZA", {
+                                style: "currency",
+                                currency: "ZAR",
+                              })}
+                            </td>
+                            <td className="px-4 py-3">
+                              <button
+                                type="button"
+                                aria-pressed={chosen}
+                                disabled={unavailable}
+                                className={
+                                  button +
+                                  " whitespace-nowrap aria-pressed:bg-foreground aria-pressed:text-background"
+                                }
+                                onClick={() => {
+                                  focusOffer.current = !chosen;
+                                  select(
+                                    chosen
+                                      ? selected.filter((id) => id !== v.listing)
+                                      : [...selected, v.listing],
+                                  );
+                                }}
+                              >
+                                {chosen ? "Remove" : "Select for offer"}
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
                 {selected.length > 0 && (
                   <>
-                    <div id="offer">
+                    <div
+                      id="offer"
+                      ref={offer}
+                      tabIndex={-1}
+                      className="scroll-mt-5 rounded-xl focus-visible:ring-2 focus-visible:ring-signal"
+                    >
                       <RequestPrice
                         vehicles={result.vehicles.filter((v) => selected.includes(v.listing))}
                         move={move}
