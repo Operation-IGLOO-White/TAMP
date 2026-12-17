@@ -18,6 +18,20 @@ function nextStop(load: Load, trip: Trip) {
 export function NavMap({ load, trip, localPosition, className }: {
   load: Load; trip: Trip; localPosition?: DriverPosition | null; className?: string;
 }) {
+  const remote = useLiveTripPosition(trip.id);
+  const serverPosition = remote ?? trip.livePosition;
+  const position = localPosition && (!serverPosition || Date.parse(localPosition.recordedAt) >= Date.parse(serverPosition.recordedAt)) ? localPosition : serverPosition;
+  return <NavigationMap tripId={trip.id} target={nextStop(load, trip)} position={position}
+    started={hasStartedNavigation(trip.status)} className={className} />;
+}
+
+export function NavigationMap({ tripId, target, position, started, className }: {
+  tripId: string;
+  target: { lat: number; lng: number; label: string };
+  position: DriverPosition | null | undefined;
+  started: boolean;
+  className?: string | undefined;
+}) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MlMap | null>(null);
   const truckMarker = useRef<MlMarker | null>(null);
@@ -30,12 +44,9 @@ export function NavMap({ load, trip, localPosition, className }: {
   const followRef = useRef(true);
   const [voice, setVoice] = useState(false);
   const spoken = useRef(new Set<string>());
-  const remote = useLiveTripPosition(trip.id);
-  const serverPosition = remote ?? trip.livePosition;
-  const position = localPosition && (!serverPosition || Date.parse(localPosition.recordedAt) >= Date.parse(serverPosition.recordedAt)) ? localPosition : serverPosition;
   const positionRef = useRef(position);
   positionRef.current = position;
-  const target = nextStop(load, trip);
+
   const targetLat = target.lat; const targetLng = target.lng;
   const [leg, setLeg] = useState<RouteResult | null>(null);
   const legRef = useRef<RouteResult | null>(null);
@@ -46,7 +57,7 @@ export function NavMap({ load, trip, localPosition, className }: {
   const generation = useRef(0);
   const offRoute = useRef<{ since: number; count: number; lastFix: string } | null>(null);
   const [clock, setClock] = useState(Date.now());
-  const started = hasStartedNavigation(trip.status);
+
   const line = useMemo(() => leg ? geoJsonLineToLatLng(leg.geometry.coordinates) : [], [leg]);
   const fixValid = Boolean(position && Number.isFinite(position.lat) && Number.isFinite(position.lng) &&
     position.accuracyM != null && position.accuracyM <= 100 && clock - Date.parse(position.recordedAt) < 30_000);
@@ -75,7 +86,7 @@ export function NavMap({ load, trip, localPosition, className }: {
     setLeg(null);
     setRouteMessage("");
     setRouting(false);
-  }, [trip.id, targetLat, targetLng]);
+  }, [tripId, targetLat, targetLng]);
 
   useEffect(() => {
     const fix = positionRef.current;
@@ -145,7 +156,7 @@ export function NavMap({ load, trip, localPosition, className }: {
     };
     // Keep the WebGL map alive while the trip's destination/status changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trip.id]);
+  }, [tripId]);
 
   useEffect(() => {
     const instance = map.current;

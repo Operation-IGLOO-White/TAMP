@@ -113,11 +113,18 @@ test("guest can compare local vehicles, then edit the same move", async ({ page,
   await expect(waybill).toHaveCount(0);
   await carrier.context().grantPermissions(["geolocation"]);
   await carrier.context().setGeolocation({ latitude: -26.21, longitude: 28.04 });
-  await carrier.reload();
+  await carrier.setViewportSize({ width: 390, height: 844 });
+  await carrier.goto("/driver");
+  await expect(carrier.getByText("TAMP Market · Booked")).toBeVisible();
+  await carrier.getByRole("link", { name: "Navigate", exact: true }).click();
+  await expect(carrier.getByRole("dialog", { name: "Market navigation" })).toBeVisible();
   await expect(carrier.getByText("Waze")).toHaveCount(0);
   await carrier.getByRole("button", { name: "Start trip", exact: true }).click();
   await expect(carrier.getByText("Location shared", { exact: false })).toBeVisible();
   await expect(carrier.getByText("Waze")).toBeVisible();
+  await carrier.getByRole("button", { name: "Close map" }).click();
+  await carrier.getByRole("link", { name: "Navigate", exact: true }).click();
+  await expect(carrier.getByRole("dialog", { name: "Market navigation" })).toBeVisible();
   await page.reload();
   await expect(page.getByText(/Last driver position/)).toBeVisible();
   for (const name of [
@@ -133,7 +140,7 @@ test("guest can compare local vehicles, then edit the same move", async ({ page,
   const otp = await page.getByText(/Development delivery code/).innerText();
   await carrier.getByLabel("Customer delivery code").fill(otp.slice(-6));
   await carrier.getByRole("button", { name: "Confirm delivery" }).click();
-  await expect(carrier.getByText("Delivered", { exact: true }).first()).toBeVisible();
+  await expect(carrier.getByText("TAMP Market · Delivered", { exact: true }).first()).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "Rate 5 out of 5" }).click();
   await expect(page.getByText("Driver rating · 5/5")).toBeVisible();
@@ -179,7 +186,7 @@ test("guest can compare local vehicles, then edit the same move", async ({ page,
   await page.reload();
   await expect(page.getByText(/Booking issue · refunded/)).toBeVisible();
   await expect(page.getByText("Payment receipt", { exact: true })).toBeVisible();
-  await carrier.reload();
+  await carrier.goto("/transporter/market");
   await expect(carrier.getByText(/Payout recorded/)).toBeVisible();
   await carrier.getByRole("button", { name: "View waybill" }).click();
   const record = carrier.getByRole("dialog", { name: "Market waybill" });

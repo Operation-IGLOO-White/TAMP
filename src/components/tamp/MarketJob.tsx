@@ -1,3 +1,6 @@
+import { createPortal } from "react-dom";
+import { NavigationMap } from "./NavMap";
+import type { DriverPosition } from "@/hooks/useLiveTracking";
 import { MarketWaybill } from "./MarketWaybill";
 import { steps, labels, stamp } from "@/lib/market-trip";
 import { MarketBill, IssuePanel } from "./MarketFinance";
@@ -19,6 +22,8 @@ const actions = [
 const button =
   "rounded-lg bg-signal px-4 py-3 text-sm font-bold text-signal-foreground disabled:opacity-50";
 type Props = {
+  inJobs?: boolean;
+  openNavigation?: boolean;
   quote: Quote;
   job: Booking;
   token?: string | undefined;
@@ -173,11 +178,16 @@ export function MarketJob(props: Props) {
   const path = "requests/" + quote.id + "/trip";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [navigating, setNavigating] = useState(false);
+  const [position, setPosition] = useState<DriverPosition | null>(null);
   const [gps, setGps] = useState("");
   const [code, setCode] = useState("");
   const [reason, setReason] = useState("");
   const [cancel, setCancel] = useState(false);
   const [resent, setResent] = useState(false);
+  useEffect(() => {
+    if (props.openNavigation) setNavigating(true);
+  }, [props.openNavigation]);
   const sharing = !token && active && index > 0;
   useEffect(() => {
     if (!sharing) return;
@@ -189,7 +199,13 @@ export function MarketJob(props: Props) {
       closed = false;
     const watch = navigator.geolocation.watchPosition(
       ({ coords }) => {
-        if (closed || Date.now() - last < 8000) return;
+        if (closed) return;
+        setPosition({
+          lat: coords.latitude, lng: coords.longitude, accuracyM: coords.accuracy,
+          recordedAt: new Date().toISOString(), speedKph: (coords.speed ?? 0) * 3.6,
+          heading: coords.heading ?? 0,
+        });
+        if (Date.now() - last < 8000) return;
         last = Date.now();
         void marketApi(path, {
           action: "GPS",
@@ -225,6 +241,7 @@ export function MarketJob(props: Props) {
         },
         token,
       );
+      if (action === "TO_PICKUP") setNavigating(true);
       if (action === "RESEND") setResent(true);
     } catch (e) {
       setError((e as Error).message);
@@ -234,6 +251,87 @@ export function MarketJob(props: Props) {
     }
   }
   const target = index < 3 ? quote.search.origin : quote.search.destination;
+  const controls = (
+    <div className="space-y-2 text-sm">
+      {sharing && (
+        <>
+          <p className="text-xs">{gps || "Locating…"} · Keep this page open for live updates.</p>
+          <div className="flex gap-4 font-semibold">
+            {(["google", "waze"] as const).map((p) => (
+              <button key={p} onClick={() => openExternalNavigation(p, target)}>
+                {p === "google" ? "Google Maps" : "Waze"}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <fieldset disabled={busy} className="min-w-0 space-y-2 disabled:opacity-60">
+        {!token && active && (
+          <>
+            {index === 0 && (
+              <p>Starting shares your location with the customer during this trip.</p>
+            )}
+            {index === 5 && (
+              <label className="block">
+                Customer delivery code
+                <input
+                  className="mt-2 block w-full rounded-lg border border-border p-3 text-base"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                />
+              </label>
+            )}
+            <button
+              className={button + " w-full"}
+              disabled={index === 5 && code.length !== 6}
+              onClick={() => send(steps[index + 1]!)}
+            >
+              {busy ? "Updating…" : actions[index]}
+            </button>
+          </>
+        )}
+      </fieldset>
+      {error && <p role="alert" className="text-danger">{error}</p>}
+    </div>
+  );
+  if (!token && active && navigating) {
+    return createPortal(
+      <div role="dialog" aria-modal="true" aria-label="Market navigation"
+        className="fixed inset-0 z-[1000] flex h-[100dvh] flex-col bg-background">
+        <header className="flex items-center justify-between gap-3 border-b px-4 py-3 text-sm font-bold">
+          TAMP Market · {labels[index]}
+          <button className="rounded-lg border px-3 py-2" onClick={() => setNavigating(false)}>Close map</button>
+        </header>
+        {sharing ? <NavigationMap tripId={job.id} started position={position} className="min-h-0 flex-1"
+          target={{ ...target, label: index < 3 ? quote.pickup : quote.delivery }} /> : (
+          <div className="min-h-0 flex-1 overflow-auto p-4">
+            <p className="mb-3 font-semibold">{quote.pickup} → {quote.delivery}</p>
+            <RouteMap {...props} />
+          </div>
+        )}
+        <div className="max-h-[45dvh] overflow-auto border-t p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">{controls}</div>
+      </div>, document.body,
+    );
+  }
+  const resume = sharing && (
+    <button className={button + " w-full"} onClick={() => setNavigating(true)}>Resume navigation</button>
+  );
+  if (props.inJobs) {
+    return (
+      <article className="space-y-3 rounded-2xl border border-signal/50 bg-card p-4 text-sm shadow-sm">
+        <div className="flex items-center justify-between gap-2">
+          <strong>TAMP Market · {labels[index]}</strong>
+          <MarketWaybill job={job} quote={quote} />
+        </div>
+        <p className="font-semibold">{quote.pickup} → {quote.delivery}</p>
+        <p className="text-xs text-muted-foreground">{job.registration} · {quote.search.pickup ? stamp(quote.search.pickup) : "As soon as possible"}</p>
+        {resume}
+        {active && controls}
+      </article>
+    );
+  }
   return (
     <section className="space-y-4 rounded-xl border border-border bg-card p-4 text-foreground">
       <div className="flex items-center justify-between gap-2">
@@ -303,45 +401,9 @@ export function MarketJob(props: Props) {
         </div>
       )}
       {active && <RouteMap {...props} />}
-      {sharing && (
-        <>
-          <p className="text-xs">{gps || "Locating…"} · Keep this page open for live updates.</p>
-          <div className="flex gap-4 font-semibold">
-            {(["google", "waze"] as const).map((p) => (
-              <button key={p} onClick={() => openExternalNavigation(p, target)}>
-                {p === "google" ? "Google Maps" : "Waze"}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
+      {resume}
+      {controls}
       <fieldset disabled={busy} className="min-w-0 space-y-2 disabled:opacity-60">
-        {!token && active && (
-          <>
-            {index === 0 && (
-              <p>Starting shares your location with the customer during this trip.</p>
-            )}
-            {index === 5 && (
-              <label className="block">
-                Customer delivery code
-                <input
-                  className="mt-2 block w-full rounded-lg border border-border p-3 text-base"
-                  inputMode="numeric"
-                  maxLength={6}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-                />
-              </label>
-            )}
-            <button
-              className={button + " w-full"}
-              disabled={index === 5 && code.length !== 6}
-              onClick={() => send(steps[index + 1]!)}
-            >
-              {busy ? "Updating…" : actions[index]}
-            </button>
-          </>
-        )}
         {token && index === 5 && (
           <>
             <p>Check your email for a delivery code. Share it only after receiving your goods.</p>
@@ -399,11 +461,7 @@ export function MarketJob(props: Props) {
           )
         )}
       </fieldset>
-      {error && (
-        <p role="alert" className="text-danger">
-          {error}
-        </p>
-      )}
+
     </section>
   );
 }

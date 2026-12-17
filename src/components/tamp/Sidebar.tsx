@@ -1,5 +1,5 @@
 import { marketDriver } from "@/lib/market-fleet";
-import { marketWorkCount, useMarketInbox } from "@/lib/market-quotes";
+import { activeJob, marketWorkCount, useMarketInbox } from "@/lib/market-quotes";
 import { driverJobState } from "@/lib/driver-jobs";
 import { useReturnLoads } from "@/lib/use-return-loads";
 import { useCharterEngagements } from "@/lib/use-charter-engagements";
@@ -410,7 +410,9 @@ function navItemActive(item: NavItem, pathname: string, search: string) {
 export function useSidebarCounts(playSound = true): Record<string, number> {
   const { role, me, authParty, matches, trips, dispatches, parties, trucks, vehicles, disputes, loads } = useTamp();
   const passengerCount = useCharterEngagements().data ?? 0;
-  const marketCount = marketWorkCount(useMarketInbox(me.id, marketDriver(authParty)).data);
+  const inbox = useMarketInbox(me.id, marketDriver(authParty));
+  const marketCount = marketWorkCount(inbox.data);
+  const marketJobCount = inbox.data?.filter(activeJob).length ?? 0;
   const returnMatchCount = useReturnLoads(role === "TRANSPORTER").data?.total ?? 0;
   const individual = marketDriver(authParty);
   const counts = useMemo(() => {
@@ -442,7 +444,7 @@ export function useSidebarCounts(playSound = true): Record<string, number> {
       if (individual) {
         return {
           "/transporter/engagements": engagementCount + passengerCount + returnMatchCount + marketCount,
-          "/driver": dispatchCount,
+          "/driver": dispatchCount + marketJobCount,
         };
       }
       return {
@@ -483,7 +485,7 @@ export function useSidebarCounts(playSound = true): Record<string, number> {
       };
     }
     return {};
-  }, [dispatches, matches, me.id, role, trips, parties, trucks, vehicles, disputes, loads, passengerCount, returnMatchCount, marketCount, individual]);
+  }, [dispatches, matches, me.id, role, trips, parties, trucks, vehicles, disputes, loads, passengerCount, returnMatchCount, marketCount, marketJobCount, individual]);
   const total = Object.values(counts).reduce((sum, value) => sum + value, 0);
   const previous = useRef<number | null>(null);
   useEffect(() => {

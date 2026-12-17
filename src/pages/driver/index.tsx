@@ -1,3 +1,5 @@
+import { activeJob, useMarketInbox } from "@/lib/market-quotes";
+import { MarketJob } from "@/components/tamp/MarketJob";
 import { marketDriver } from "@/lib/market-fleet";
 import { canDriveTrip, driverJobState } from "@/lib/driver-jobs";
 import { hasStartedNavigation } from "@/lib/navigation";
@@ -123,6 +125,12 @@ function DriverJobs() {
   const [dispatchBusy, setDispatchBusy] = useState<string | null>(null);
   const [declineTripId, setDeclineTripId] = useState<string | null>(null);
   const [declineReason, setDeclineReason] = useState("");
+  const individual = marketDriver(authParty);
+  const market = useMarketInbox(me.id, individual);
+  const marketJobs = individual ? market.data ?? [] : [];
+  const runningMarket = marketJobs.find(q => activeJob(q) && q.booking?.stage !== "BOOKED");
+  const bookedMarket = marketJobs.find(activeJob);
+  const [marketNavigation, setMarketNavigation] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
   const leftForExternalNavigation = useRef(false);
 
@@ -300,12 +308,26 @@ function DriverJobs() {
 
   useEffect(() => {
     if (searchParams.get("navigate") !== "1" || mapJob) return;
-    const target = jobs.find((job) => job.canDrive && isActiveTrip(job.trip.status)) ?? jobs.find((job) => isActiveTrip(job.trip.status));
+    const available = jobs.filter(job => job.canDrive && isActiveTrip(job.trip.status));
+    const underway = available.find(job => job.trip.status !== "SCHEDULED");
+    const target = underway ?? available[0];
+    const selectedMarket = runningMarket ?? (!target ? bookedMarket : undefined);
+    if (selectedMarket && !underway) {
+      setFilter("all");
+      setFilters(emptyFilters);
+      setQuery("");
+      setMarketNavigation(selectedMarket.id);
+      setSearchParams({}, { replace: true });
+      return;
+    }
     if (!target) return;
     setMapJob(target);
     setMapNav(true);
     setSearchParams({}, { replace: true });
-  }, [jobs, mapJob, searchParams, setSearchParams]);
+  }, [jobs, mapJob, searchParams, setSearchParams, runningMarket, bookedMarket]);
+  useEffect(() => {
+    if (marketNavigation) setMarketNavigation("");
+  }, [marketNavigation]);
   const gpsLabel =
     locationSharing.state === "sharing"
       ? "GPS live"
@@ -435,13 +457,28 @@ function DriverJobs() {
       return [{ a, journey, from, to, delivered }];
     });
   });
+  const marketStages = {
+    BOOKED: "SCHEDULED", TO_PICKUP: "EN_ROUTE_PICKUP", AT_PICKUP: "AT_PICKUP",
+    LOADED: "LOADED", IN_TRANSIT: "IN_TRANSIT", AT_DELIVERY: "AT_DROPOFF", DELIVERED: "DELIVERED",
+  } as const;
+  const matchingMarket = marketJobs.filter(q => {
+    const job = q.booking;
+    if (!job || !(job.stage in marketStages)) return false;
+    return accepts({
+      stage: marketStages[job.stage as keyof typeof marketStages],
+      driver: me.id, pickup: q.search.pickup ?? job.events[0]?.at,
+      delivery: job.events.find(event => event.stage === "DELIVERED")?.at,
+      rated: Boolean(job.rating), next: false,
+      search: [q.id, job.id, q.pickup, q.delivery, job.registration, job.customer ?? ""],
+    });
+  }).sort((a, b) => Number(activeJob(b)) - Number(activeJob(a)));
   const byTab = (delivered: boolean) => filter === "all" || (filter === "delivered") === delivered;
   const visible = matchingJobs.filter((j) => byTab(!isActiveTrip(j.trip.status)));
   const visibleShared = shared.filter((j) => byTab(j.delivered));
   const deliveredCount =
     matchingJobs.filter((j) => !isActiveTrip(j.trip.status)).length +
-    shared.filter((j) => j.delivered).length;
-  const total = matchingJobs.length + shared.length + reservations.length + offers.length;
+    shared.filter((j) => j.delivered).length + matchingMarket.filter(q => !activeJob(q)).length;
+  const total = matchingMarket.length + matchingJobs.length + shared.length + reservations.length + offers.length;
   const counts = { all: total, "in-transit": total - deliveredCount, delivered: deliveredCount };
   const selected = visible.find((j) => j.trip.id === selectedId) ?? visible[0] ?? null;
 
@@ -590,6 +627,11 @@ function DriverJobs() {
           </div>
 
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
+            {individual && market.isError && <button onClick={() => void market.refetch()}>Market jobs unavailable. Retry</button>}
+            {matchingMarket.map(q => q.booking && byTab(!activeJob(q)) && (
+              <MarketJob key={q.id} quote={q} job={q.booking} refresh={market.refetch}
+                inJobs openNavigation={marketNavigation === q.id} />
+            ))}
             {upcoming.query.isError && <button className="text-sm text-danger" onClick={()=>void upcoming.query.refetch()}>Upcoming jobs could not be loaded. Retry</button>}
             {filter!=="delivered" && <UpcomingReturnJobs jobs={reservations}/>}
             {sharedQuery.isError && <button className="text-sm text-danger" onClick={()=>void sharedQuery.refetch()}>Shared jobs could not be loaded. Retry</button>}
@@ -643,7 +685,7 @@ function DriverJobs() {
               <div className="rounded-2xl border border-dashed border-border bg-graphite/40 p-10 text-center">
                 <MapPin className="mx-auto mb-3 size-8 text-muted-foreground" />
                 <p className="text-sm text-muted-foreground">
-                  {jobs.length === 0 && !sharedQuery.data?.length && !upcoming.jobs.length && !pendingAssignments.length
+                  {individual ? (market.isLoading ? "Loading jobs…" : "No jobs match this view.") : jobs.length === 0 && !sharedQuery.data?.length && !upcoming.jobs.length && !pendingAssignments.length
                     ? "No job has been assigned to you. Your dispatcher will send new work here."
                     : "No jobs match your filters."}
                 </p>

@@ -113,5 +113,5 @@ export function activeJob(q: Quote) {
 
 
 export function marketWorkCount(rows: Quote[] | undefined) {
-  return rows?.filter(quote => activeJob(quote) || quote.offers[0]?.state === "TRANSPORTER").length ?? 0;
+  return rows?.filter(quote => !quote.booking && quote.offers[0]?.state === "TRANSPORTER").length ?? 0;
 }

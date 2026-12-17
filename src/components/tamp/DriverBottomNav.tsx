@@ -1,3 +1,4 @@
+import { activeJob, useMarketInbox } from "@/lib/market-quotes";
 import { marketDriver } from "@/lib/market-fleet";
 import { HOME_BY_ROLE, PROFILE_BY_ROLE } from "@/lib/role-routes";
 import { BriefcaseBusiness, Home, MessageCircle, Navigation, UserRound } from "lucide-react";
@@ -13,6 +14,9 @@ type NavKey = "home" | "jobs" | "navigate" | "messages" | "profile";
 export function DriverBottomNav() {
   const { pathname, search } = useLocation();
   const { me, authParty, role, trips, dispatches } = useTamp();
+  const individual = marketDriver(authParty);
+  const inbox = useMarketInbox(me.id, individual);
+  const marketJobs = individual ? inbox.data?.filter(activeJob).length ?? 0 : 0;
   const home = HOME_BY_ROLE[role];
   const profile = PROFILE_BY_ROLE[role];
   const [unreadMessages, setUnreadMessages] = useState(0);
@@ -35,7 +39,7 @@ export function DriverBottomNav() {
       ).length,
     [latestDispatch, me.id],
   );
-  const hasActiveTrip = trips.some(
+  const hasActiveTrip = marketJobs > 0 || trips.some(
     (trip) => trip.assignedDriverId === me.id && isActiveTrip(trip.status),
   );
 
@@ -76,7 +80,7 @@ export function DriverBottomNav() {
     prominent?: boolean;
   }[] = [
     { key: "home", label: "Home", to: home, icon: Home },
-    { key: "jobs", label: "Jobs", to: "/driver", icon: BriefcaseBusiness, badge: pendingJobs },
+    { key: "jobs", label: "Jobs", to: "/driver", icon: BriefcaseBusiness, badge: pendingJobs + marketJobs },
     { key: "navigate", label: "Navigate", to: "/driver?navigate=1", icon: Navigation, prominent: true },
     { key: "messages", label: "Messages", to: "/messages", icon: MessageCircle, badge: unreadMessages },
     { key: "profile", label: "Profile", to: profile, icon: UserRound },
