@@ -1,10 +1,11 @@
+import { MarketWorkBadge } from "@/components/tamp/MarketWorkBadge";
 import { Link } from "@/lib/nav";
 import { MarketTotals } from "@/components/tamp/MarketFinance";
 import { Navigate } from "react-router-dom";
 import { marketDriver } from "@/lib/market-fleet";
 import { AppShell, PageHeader } from "@/components/tamp/AppShell";
 import { QuotePanel } from "@/components/tamp/MarketQuotes";
-import { activeJob, useMarketInbox } from "@/lib/market-quotes";
+import { activeJob, marketWorkCount, useMarketInbox } from "@/lib/market-quotes";
 import { useTamp } from "@/context/TampContext";
 
 export default function MarketInbox() {
@@ -12,6 +13,7 @@ export default function MarketInbox() {
   const inbox = useMarketInbox(me.id, marketDriver(authParty));
   if (!marketDriver(authParty)) return <Navigate to="/transporter/fleet" replace />;
   const rows = inbox.data ?? [];
+  const marketCount = marketWorkCount(rows);
   return (
     <AppShell>
       <PageHeader
@@ -29,7 +31,10 @@ export default function MarketInbox() {
       <div className="space-y-5 p-4 sm:p-6">
         <div className="flex flex-wrap gap-2">
           <Link to="/transporter/engagements" className="rounded-lg border border-border px-3 py-2 text-sm font-semibold">Freight & charter</Link>
-          <span className="rounded-lg bg-signal px-3 py-2 text-sm font-semibold text-signal-foreground">TAMP Market</span>
+          <span aria-current="page" className="inline-flex items-center gap-2 rounded-lg bg-signal px-3 py-2 text-sm font-semibold text-signal-foreground">
+            TAMP Market
+            {marketCount > 0 && <MarketWorkBadge count={marketCount} selected />}
+          </span>
         </div>
         <h2 className="text-xl font-bold">Market jobs and offers</h2>
         <MarketTotals rows={rows} />

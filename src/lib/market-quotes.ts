@@ -110,3 +110,8 @@ export function useMarketInbox(id: string, enabled = true) {
 export function activeJob(q: Quote) {
   return !!q.booking && !["DELIVERED", "CANCELLED"].includes(q.booking.stage);
 }
+
+
+export function marketWorkCount(rows: Quote[] | undefined) {
+  return rows?.filter(quote => activeJob(quote) || quote.offers[0]?.state === "TRANSPORTER").length ?? 0;
+}

@@ -1,3 +1,5 @@
+import { MarketWorkBadge } from "@/components/tamp/MarketWorkBadge";
+import { marketWorkCount, useMarketInbox } from "@/lib/market-quotes";
 import { marketDriver } from "@/lib/market-fleet";
 import { useReturnLoads } from "@/lib/use-return-loads";
 import { useContractLoads } from "@/components/tamp/contracts/contract-loads";
@@ -59,6 +61,7 @@ function EngagementsPage() {
     withdrawRequest,
   } = useTamp();
   const loads = useContractLoads(allLoads);
+  const marketCount = marketWorkCount(useMarketInbox(authParty?.id ?? "", marketDriver(authParty)).data);
   const canManageMatches = authParty?.permissions?.includes("matches.manage") ?? false;
   const [review, setReview] = useState<{ opportunity: Opportunity; kind: "confirm" | "request" } | null>(null);
   const [confirmedLoad, setConfirmedLoad] = useState<string | null>(null);
@@ -147,7 +150,10 @@ function EngagementsPage() {
       <PageHeader title={marketDriver(authParty) ? "Find Work" : "Engagements"} />
       {marketDriver(authParty) && <div className="flex flex-wrap gap-2 px-4 pt-4 sm:px-6">
         <span className="rounded-lg bg-signal px-3 py-2 text-sm font-semibold text-signal-foreground">Freight & charter</span>
-        <Link to="/transporter/market" className="rounded-lg border border-border px-3 py-2 text-sm font-semibold">TAMP Market</Link>
+        <Link to="/transporter/market" className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-semibold">
+          TAMP Market
+          {marketCount > 0 && <MarketWorkBadge count={marketCount} />}
+        </Link>
       </div>}
       <div className="px-4 pt-4 sm:px-6"><ContractFilter loads={allLoads} /></div>
 

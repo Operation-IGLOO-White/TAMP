@@ -17,7 +17,8 @@ def seed(db):
     return user.id
 print(db_call(seed))
 `, email], { cwd: backend, encoding: "utf8" }).trim();
-  await page.goto("/login");
+  const manifest = await (await page.request.get("/manifest.webmanifest")).json();
+  await page.goto(manifest.start_url);
   await page.getByPlaceholder("Enter your email address").fill(email);
   await page.getByPlaceholder("Enter your password").fill("Testing-password-123");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -41,7 +42,9 @@ print(db_call(seed))
   await sidebar.getByRole("link", { name: /Find Work/ }).click();
   await page.getByRole("link", { name: "TAMP Market", exact: true }).click();
   await expect(page.getByText("Market jobs and offers")).toBeVisible();
-  await page.goto("/driver");
+  const shortcuts = page.getByRole("navigation", { name: "Transporter shortcuts" });
+  await expect(shortcuts.getByRole("link", { name: /Find Work/ })).toHaveAttribute("aria-current", "page");
+  await shortcuts.getByRole("link", { name: /My Jobs/ }).click();
   await expect(page.getByRole("navigation", { name: "Job records" }).getByRole("link", { name: "History" })).toBeVisible();
   await page.goto("/transporter/fleet");
   await expect(page.getByRole("link", { name: "Compliance", exact: true })).toBeVisible();

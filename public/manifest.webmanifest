@@ -3,7 +3,7 @@
   "name": "TAMP Logistics",
   "short_name": "TAMP",
   "description": "Freight matching, dispatch, navigation and live trip operations.",
-  "start_url": "/",
+  "start_url": "/login",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",

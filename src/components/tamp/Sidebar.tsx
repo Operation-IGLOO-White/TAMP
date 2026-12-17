@@ -1,5 +1,5 @@
 import { marketDriver } from "@/lib/market-fleet";
-import { activeJob, useMarketInbox } from "@/lib/market-quotes";
+import { marketWorkCount, useMarketInbox } from "@/lib/market-quotes";
 import { driverJobState } from "@/lib/driver-jobs";
 import { useReturnLoads } from "@/lib/use-return-loads";
 import { useCharterEngagements } from "@/lib/use-charter-engagements";
@@ -210,6 +210,30 @@ function transporterNavigation(role: Role, party: ReturnType<typeof useTamp>["au
   return permittedNavigation(items, party);
 }
 
+export function IndividualBottomNav() {
+  const { authParty } = useTamp();
+  const { pathname, search } = useLocation();
+  const counts = useSidebarCounts(false);
+  return (
+    <nav aria-label="Transporter shortcuts" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden">
+      {permittedNavigation(INDIVIDUAL_NAV, authParty).map(item => {
+        const active = navItemActive(item, pathname, search)
+          || (item.to === "/transporter/engagements" && pathname === "/transporter/market");
+        const Icon = item.icon;
+        return (
+          <Link key={item.to} to={item.to} aria-current={active ? "page" : undefined}
+            className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[10px] font-semibold text-muted-foreground aria-[current=page]:bg-signal/15 aria-[current=page]:text-foreground">
+            <span className="relative"><Icon className="size-5" />
+              {!!counts[item.to] && <span className="absolute -right-3 -top-1 rounded-full bg-signal px-1 text-[9px] text-black">{counts[item.to]}</span>}
+            </span>
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
 export function Sidebar() {
   const { role, authParty, sidebarCollapsed, toggleSidebar } = useTamp();
   const nav = transporterNavigation(role, authParty);
@@ -411,7 +435,7 @@ function navItemActive(item: NavItem, pathname: string, search: string) {
 function useSidebarCounts(playSound = true): Record<string, number> {
   const { role, me, authParty, matches, trips, dispatches, parties, trucks, vehicles, disputes, loads } = useTamp();
   const passengerCount = useCharterEngagements().data ?? 0;
-  const marketCount = useMarketInbox(me.id, marketDriver(authParty)).data?.filter(q => activeJob(q) || q.offers[0]?.state === "TRANSPORTER").length ?? 0;
+  const marketCount = marketWorkCount(useMarketInbox(me.id, marketDriver(authParty)).data);
   const returnMatchCount = useReturnLoads(role === "TRANSPORTER").data?.total ?? 0;
   const individual = marketDriver(authParty);
   const counts = useMemo(() => {

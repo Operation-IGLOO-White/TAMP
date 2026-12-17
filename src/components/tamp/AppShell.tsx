@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
-import { Sidebar } from "./Sidebar";
+import { IndividualBottomNav, Sidebar } from "./Sidebar";
+import { marketDriver } from "@/lib/market-fleet";
 import { DriverBottomNav } from "./DriverBottomNav";
 import { useTamp } from "@/context/TampContext";
 
@@ -10,7 +11,8 @@ import { useTamp } from "@/context/TampContext";
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const { pathname, search } = useLocation();
-  const { role } = useTamp();
+  const { role, authParty } = useTamp();
+  const individual = marketDriver(authParty);
   const contentRef = useRef<HTMLElement>(null);
 
   // Each module starts at the top. Keeping the scroll inside the content rail
@@ -24,12 +26,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Sidebar />
       <section
         ref={contentRef}
-        className={`min-w-0 flex-1 overflow-y-auto overscroll-contain ${role === "DRIVER" ? "pb-24 md:pb-0" : ""}`}
+        className={`min-w-0 flex-1 overflow-y-auto overscroll-contain ${(individual || role === "DRIVER") ? "pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0" : ""}`}
       >
         <div key={`${pathname}${search}`} className="route-page-enter min-h-full">
           {children}
         </div>
       </section>
+      {individual && <IndividualBottomNav />}
       {role === "DRIVER" && <DriverBottomNav />}
     </div>
   );
