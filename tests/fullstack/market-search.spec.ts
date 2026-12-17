@@ -182,6 +182,11 @@ test("guest can compare local vehicles, then edit the same move", async ({ page,
     await bill.getByText("Save record").click();
     await expect(bill.locator("summary")).toContainText(status);
     if (amount === "100") await expect(bill.getByText(/Refunded ·/)).toBeAttached();
+    if (amount !== "360") {
+      const rewards = await page.request.get("/api/v1/market/customer/rewards");
+      expect(rewards.ok()).toBeTruthy();
+      expect((await rewards.json()).balance).toBe(amount === "500" ? 50 : 0);
+    }
   }
   await page.reload();
   await expect(page.getByText(/Booking issue · refunded/)).toBeVisible();
@@ -207,6 +212,64 @@ test("guest can compare local vehicles, then edit the same move", async ({ page,
   await carrier.emulateMedia({ media: "screen" });
   await carrier.keyboard.press("Escape");
   await expect(record).toHaveCount(0);
+  await page.goto("/market#portal");
+  await page.getByRole("button", {name:"Receipts"}).click();
+  await expect(page.getByText(invoice)).toBeVisible();
+  await page.getByRole("button", {name:"Profile"}).click();
+  await page.getByPlaceholder("New password").fill("Portal-test-123");
+  await page.getByRole("button", {name:"Set password"}).click();
+  await expect(page.getByText("Password saved")).toBeVisible();
+  await page.getByText("Sign out").click();
+  await page.getByRole("button", {name:"Password",exact:true}).click();
+  await page.getByPlaceholder("Booking email").fill("guest" + seed + "@example.com");
+  await page.getByPlaceholder("Password").fill("Portal-test-123");
+  await page.getByRole("button", {name:"Sign in"}).click();
+  await page.getByRole("button", {name:"Messages"}).click();
+  await page.getByRole("button", {name:/Mpho/}).first().click();
+  await page.getByLabel("Market message", {exact:true}).fill("Thank you for the delivery");
+  await page.getByRole("button", {name:"Send",exact:true}).click();
+  await expect(page.getByText("Thank you for the delivery")).toBeVisible();
+  for (const actor of [carrier, admin]) {
+    await actor.goto("/messages?market=1");
+    await actor.getByRole("button", {name:/Mpho/}).click();
+    await expect(actor.getByText("Thank you for the delivery")).toBeVisible();
+    if (actor === carrier) {
+      await actor.getByLabel("Market message", {exact:true}).fill("You are welcome");
+      await actor.getByRole("button", {name:"Send",exact:true}).click();
+      await expect(page.getByText("You are welcome")).toBeVisible({timeout:10000});
+    }
+  }
+  await page.getByRole("button", { name: "Profile" }).click();
+  await page.getByText("Sign out").click();
+  await page.getByPlaceholder("Booking email").fill("guest" + seed + "@example.com");
+  await page.getByRole("button", {name:"Send code"}).click();
+  const portalCode = await page.getByText(/Development code/).innerText();
+  await page.getByPlaceholder("Six-digit code").fill(portalCode.slice(-6));
+  await page.getByRole("button", {name:"Sign in"}).click();
+  await page.locator("summary").filter({hasText:"Delivered"}).first().click();
+  await expect(page.getByRole("button", {name:"View waybill"})).toBeVisible();
+  await page.getByRole("button", { name: "Save pickup", exact: true }).click();
+  await expect(page.getByText("Saved to My Market")).toBeVisible();
+  await page.getByRole("button", { name: "Favourite driver" }).click();
+  await expect(page.getByText("Saved to My Market")).toBeVisible();
+  await page.getByRole("button", { name: "Saved", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Favourite drivers" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove" })).toHaveCount(2);
+  await page.getByRole("button", { name: "Bookings" }).click();
+  await page.getByRole("link", { name: "Book again" }).click();
+  await expect(page.getByPlaceholder("Pickup address")).not.toHaveValue("");
+  await expect(page.getByPlaceholder("Delivery address")).not.toHaveValue("");
+  const other = await browser.newPage();
+  await other.goto("/market#portal");
+  await other.getByPlaceholder("Booking email").fill("other" + seed + "@example.com");
+  await other.getByRole("button", {name:"Send code"}).click();
+  const otherCode = await other.getByText(/Development code/).innerText();
+  await other.getByPlaceholder("Six-digit code").fill(otherCode.slice(-6));
+  await other.getByRole("button", {name:"Sign in"}).click();
+  await expect(other.getByText(/Book your first move/)).toBeVisible();
+  await other.getByRole("button", {name:"Messages"}).click();
+  await expect(other.getByText(/Your conversations will appear/)).toBeVisible();
+  await other.close();
   await admin.close();
   await carrier.close();
 });

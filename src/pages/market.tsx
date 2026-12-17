@@ -1,3 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
+import { marketApi, type MarketAccount } from "@/lib/market-quotes";
+import MarketPortal from "./MarketPortal";
 import { readSavedMarketLink } from "@/lib/market-guest-link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronDown, Layers3 } from "lucide-react";
@@ -24,6 +27,7 @@ type Result = {
     rating: number | null;
     breakdown: Record<string, number>;
     listing: string;
+    favourite?: boolean;
     providerGroup: number;
     provider: string;
     category: Exclude<Category, "ANY">;
@@ -50,13 +54,19 @@ function Photo({ file }: { file: File }) {
 }
 
 export default function Market() {
-  const { hash } = useLocation();
+  const { hash, state, search: urlSearch } = useLocation();
+  const account = useQuery({
+    queryKey: ["market-search-addresses"],
+    queryFn: () => marketApi<MarketAccount | null>("customer"),
+    enabled: !hash, retry: false, gcTime: 0,
+  });
+  const addresses = Object.entries(account.data?.preferences.addresses ?? {});
   const savedLink = readSavedMarketLink();
   const [selected, select] = useState<string[]>([]);
   const [move, setMove] = useState<object>({});
   const [category, choose] = useState<Category>("ANY");
-  const [from, setFrom] = useState<Place | null>(null);
-  const [to, setTo] = useState<Place | null>(null);
+  const [from, setFrom] = useState<Place | null>(state?.origin ?? null);
+  const [to, setTo] = useState<Place | null>(state?.destination ?? null);
   const [pickupEdited, editPickup] = useState(false);
   const [deliveryEdited, editDelivery] = useState(false);
   const [scheduled, schedule] = useState(false);
@@ -67,6 +77,16 @@ export default function Market() {
   const [summary, setSummary] = useState("");
   const offer = useRef<HTMLDivElement>(null);
   const focusOffer = useRef(false);
+  useEffect(() => {
+    if (!state?.origin) return;
+    setFrom(state.origin);
+    setTo(state.destination ?? null);
+    editPickup(false);
+    editDelivery(false);
+    schedule(false);
+    setResult(null);
+    select([]);
+  }, [state]);
   useEffect(() => {
     if (!focusOffer.current || !offer.current) return;
     focusOffer.current = false;
@@ -134,6 +154,7 @@ export default function Market() {
       setPending(false);
     }
   }
+  if (hash === "#portal") return <MarketPortal />;
   if (hash.startsWith("#quote=")) return <GuestQuotes key={hash} link={hash.slice(7)} />;
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -154,6 +175,7 @@ export default function Market() {
         </nav>
       </header>
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-10">
+        <Link to="/market#portal" className="mb-4 mr-2 inline-block rounded-xl bg-signal px-4 py-3 font-bold text-black">My Market</Link>
         {savedLink && !result && (
           <Link
             className="mb-4 inline-block rounded-xl border border-border bg-card px-4 py-2 text-sm font-bold"
@@ -246,6 +268,14 @@ export default function Market() {
                   <h2 className="text-2xl font-extrabold tracking-tight">Plan your move</h2>
                   <div>
                     <p className="mb-1 text-xs font-semibold">Pickup</p>
+                    {addresses.length > 0 && <select aria-label="Saved pickup address" className={input} value="" onChange={e => {
+                      const address = addresses.find(([id]) => id === e.target.value)?.[1];
+                      if (address) { setFrom(address); editPickup(false); }
+                    }}>
+                      <option value="">Choose a saved address</option>
+                      {addresses.map(([id, address]) => <option key={id} value={id}>{address.label}</option>)}
+                    </select>}
+
                     <AddressInput
                       value={from}
                       onSelect={(p) => {
@@ -258,6 +288,14 @@ export default function Market() {
                   </div>
                   <div>
                     <p className="mb-1 text-xs font-semibold">Delivery</p>
+                    {addresses.length > 0 && <select aria-label="Saved delivery address" className={input} value="" onChange={e => {
+                      const address = addresses.find(([id]) => id === e.target.value)?.[1];
+                      if (address) { setTo(address); editDelivery(false); }
+                    }}>
+                      <option value="">Choose a saved address</option>
+                      {addresses.map(([id, address]) => <option key={id} value={id}>{address.label}</option>)}
+                    </select>}
+
                     <AddressInput
                       value={to}
                       onSelect={(p) => {
@@ -479,7 +517,7 @@ export default function Market() {
                                 <div>
                                   <strong>{types[v.category][0]}</strong>
                                   <p className="text-xs text-muted-foreground">
-                                    {v.provider} ·{" "}
+                                    {v.provider}{v.favourite ? " · Favourite" : ""} ·{" "}
                                     {v.rating == null
                                       ? "No ratings yet"
                                       : v.rating.toFixed(1) + "/5"}
@@ -550,7 +588,7 @@ export default function Market() {
                       tabIndex={-1}
                       className="scroll-mt-5 rounded-xl focus-visible:ring-2 focus-visible:ring-signal"
                     >
-                      <RequestPrice
+                      <RequestPrice referral={new URLSearchParams(urlSearch).get("ref")}
                         vehicles={result.vehicles.filter((v) => selected.includes(v.listing))}
                         move={move}
                         photos={photos}

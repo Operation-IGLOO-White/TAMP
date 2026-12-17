@@ -1,3 +1,4 @@
+import { MarketRewardSettings } from "./MarketRewards";
 import { MarketFinance } from "./MarketFinance";
 import { useContractLoads } from "@/components/tamp/contracts/contract-loads";
 import { ContractFilter } from "@/components/tamp/contracts/ContractFilter";
@@ -74,7 +75,7 @@ export function FinanceView({ mode }: { mode: "owner" | "carrier" | "admin" }) {
       <PageHeader title={title} />
       <div className="space-y-6 bg-background p-4 sm:p-6">
         <ContractFilter loads={allLoads} />
-        {mode === "admin" && loads === allLoads && <MarketFinance />}
+        {mode === "admin" && loads === allLoads && <><MarketFinance /><MarketRewardSettings /></>}
         {loads === allLoads && <SharedFinance mode={mode} />}
         {mode !== "admin" && loads === allLoads && <CharterRecords invoices />}
         <h2 className="text-base font-black">Dedicated freight billing</h2>

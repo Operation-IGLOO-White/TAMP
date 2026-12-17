@@ -305,8 +305,12 @@ function NotificationsMenu() {
         markNotificationsRead();
       }
     }
-    const target = notificationTarget(role, n, { matches, trips, disputes });
     setOpen(false);
+    if (n.subjectType === "MARKET" && role === "TRANSPORTER") {
+      navigate({ to: n.title === "New Market message" ? "/messages?market=1" : "/transporter/market" });
+      return;
+    }
+    const target = notificationTarget(role, n, { matches, trips, disputes });
     if (target.kind === "load")
       navigate({ to: "/owner/loads/$loadId", params: { loadId: target.loadId } });
     else navigate({ to: target.to });

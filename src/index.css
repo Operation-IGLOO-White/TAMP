@@ -566,3 +566,11 @@
   .market-waybill::backdrop { background: transparent; }
   .market-waybill li, .market-waybill footer { break-inside: avoid; }
 }
+
+@media print {
+  body:has(.market-print) * { visibility: hidden; }
+  body .market-print, body .market-print * { visibility: visible; }
+  body .market-print { position: absolute; inset: 0 0 auto; }
+  body:has(.market-print) article:not(.market-print),
+  .market-print button, .market-print form { display: none; }
+}

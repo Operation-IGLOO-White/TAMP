@@ -23,10 +23,12 @@ export function RequestPrice({
   vehicles,
   move,
   photos,
+  referral,
 }: {
   vehicles: Listing[];
   move: object;
   photos: File[];
+  referral?: string | null;
 }) {
   const navigate = useNavigate();
   const [code, setCode] = useState<string | null>(null);
@@ -56,6 +58,7 @@ export function RequestPrice({
           "payload",
           JSON.stringify({
             ...move,
+            referral: referral || null,
             name: fields.get("name"),
             email: fields.get("email"),
             mobile: fields.get("mobile"),
@@ -500,6 +503,7 @@ export function GuestQuotes({ link }: { link: string }) {
           {saved ? "Remove saved link" : "Save link on this device"}
         </button>
       )}
+      <Link to="/market#portal" className="block py-2 font-bold underline">My Market · Bookings, receipts and messages</Link>
       {linkError && (
         <p role="status" className="text-sm">
           {linkError}

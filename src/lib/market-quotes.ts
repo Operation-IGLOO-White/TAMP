@@ -115,3 +115,10 @@ export function activeJob(q: Quote) {
 export function marketWorkCount(rows: Quote[] | undefined) {
   return rows?.filter(quote => !quote.booking && quote.offers[0]?.state === "TRANSPORTER").length ?? 0;
 }
+
+export type SavedAddress = Point & { label: string; province: string; ref: string; kind: "origin" | "destination" };
+export type MarketPreferences = {
+  addresses?: Record<string, SavedAddress>;
+  drivers?: Record<string, { name: string; ref: string; kind: "driver" }>;
+};
+export type MarketAccount = { email: string; hasPassword: boolean; preferences: MarketPreferences; rows: (Quote & { archived: boolean })[] };

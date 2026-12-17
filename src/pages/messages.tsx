@@ -1,3 +1,6 @@
+import { MarketChat } from "@/components/tamp/MarketChat";
+import { marketDriver } from "@/lib/market-fleet";
+import { Link } from "react-router-dom";
 import { ArrowLeft, Circle, FileText, MessageCircle, Paperclip, Send, Truck } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -30,7 +33,7 @@ const formatMessageDate = (value: string) => {
 };
 
 export default function MessagesPage() {
-  const { me, loads, parties } = useTamp();
+  const { authParty, me, loads, parties } = useTamp();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTripId = searchParams.get("tripId");
   const requestedConversationId = searchParams.get("conversationId");
@@ -224,6 +227,13 @@ export default function MessagesPage() {
     setSearchParams({}, { replace: true });
   };
 
+  const canChat = marketDriver(authParty) || me.role === "ADMIN";
+  if (canChat && searchParams.has("market")) {
+    return <AppShell>
+      <PageHeader title="Messages" actions={<Link className="text-sm font-bold underline" to="/messages">Trip messages</Link>} />
+      <MarketChat account={me.id} />
+    </AppShell>;
+  }
   return (
     <AppShell>
       <div className="hidden lg:block">
@@ -235,6 +245,7 @@ export default function MessagesPage() {
         >
           <div className="border-b border-border px-4 py-4">
             <h1 className="text-lg font-bold lg:hidden">Ride chats</h1>
+            {canChat && <Link className="my-2 block rounded-xl bg-signal px-3 py-3 text-center text-sm font-bold text-black" to="/messages?market=1">Market messages</Link>}
             <p className="mt-0.5 text-xs text-muted-foreground">
               Select a confirmed trip to open its conversation.
             </p>
