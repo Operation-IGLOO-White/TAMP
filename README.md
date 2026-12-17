@@ -177,3 +177,10 @@ files served by nginx have a one-day browser cache; API uploads keep their exist
 API access/cache policy. Missing public images return 404 rather than SPA HTML.
 Background snapshots retain unchanged object references to avoid unnecessary
 context updates. These changes do not change matching rules or polling frequency.
+
+### Frontend version
+
+The app displays the version baked into the frontend build. Pushes to `main`
+include a build identifier such as `v0.1.0-123-gabc1234`. Before the first
+release tag, the base comes from `package.json`. After a release, untagged builds
+use the last release tag as the base and count commits since that tag.
