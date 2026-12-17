@@ -1,3 +1,5 @@
+import DriverDashboard from "@/pages/driver/dashboard";
+import { marketDriver } from "@/lib/market-fleet";
 import { ProfileProgress } from "@/components/tamp/ProfileProgress";
 
 import { useEffect, useMemo, useState } from "react";
@@ -537,4 +539,7 @@ function Metric({ label, value, hint }: { label: string; value: string; hint?: s
   );
 }
 
-export default TransporterDashboard;
+export default function TransporterHome() {
+  const { authParty } = useTamp();
+  return marketDriver(authParty) ? <DriverDashboard /> : <TransporterDashboard />;
+}

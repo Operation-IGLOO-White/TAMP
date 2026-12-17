@@ -23,6 +23,8 @@ print(db_call(seed))
   await page.getByPlaceholder("Enter your password").fill("Testing-password-123");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).not.toHaveURL(/\/login$/);
+  await page.goto("/transporter");
+  await expect(page.getByRole("link", { name: "Add vehicle", exact: true })).toBeVisible();
   const truck = {
     transporterId: id, id: "TR-" + Date.now(), registration: "MT 22 GP",
     bodyType: "DROPSIDE", payloadCapacityKg: 4500, status: "AVAILABLE",
@@ -35,16 +37,22 @@ print(db_call(seed))
     data: { 0: { json: { upserts: { trucks: [truck] }, deleteIds: {} } } },
   });
   expect(result.ok(), await result.text()).toBeTruthy();
-  await page.goto("/transporter/fleet");
-  await page.getByRole("button", { name: "Open navigation" }).click();
-  const sidebar = page.getByRole("complementary").filter({ has: page.getByRole("link", { name: "My Vehicle", exact: true }) });
-  await expect(sidebar.getByRole("link")).toHaveText(["Home", /Find Work/, /My Jobs/, "My Vehicle", "Earnings", "Messages"]);
-  await sidebar.getByRole("link", { name: /Find Work/ }).click();
+  await page.goto("/transporter");
+  const shortcuts = page.getByRole("navigation", { name: "Driver navigation" });
+  await expect(shortcuts.getByRole("link")).toHaveText(["Home", /Jobs/, "Navigate", /Messages/, "Profile"]);
+  await expect(shortcuts.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("button", { name: "Open navigation" })).toHaveCount(0);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await page.getByRole("link", { name: "Manage vehicle" }).click();
+  await expect(page).toHaveURL(/transporter\/fleet$/);
+  await shortcuts.getByRole("link", { name: "Home" }).click();
+  await page.getByRole("navigation", { name: "Work and earnings" }).getByRole("link", { name: /Find Work/ }).click();
   await page.getByRole("link", { name: "TAMP Market", exact: true }).click();
   await expect(page.getByText("Market jobs and offers")).toBeVisible();
-  const shortcuts = page.getByRole("navigation", { name: "Transporter shortcuts" });
-  await expect(shortcuts.getByRole("link", { name: /Find Work/ })).toHaveAttribute("aria-current", "page");
-  await shortcuts.getByRole("link", { name: /My Jobs/ }).click();
+  await shortcuts.getByRole("link", { name: "Jobs", exact: true }).click();
   await expect(page.getByRole("navigation", { name: "Job records" }).getByRole("link", { name: "History" })).toBeVisible();
   await page.goto("/transporter/fleet");
   await expect(page.getByRole("link", { name: "Compliance", exact: true })).toBeVisible();

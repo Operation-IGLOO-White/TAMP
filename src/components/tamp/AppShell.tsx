@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
-import { IndividualBottomNav, Sidebar } from "./Sidebar";
+import { Sidebar } from "./Sidebar";
 import { marketDriver } from "@/lib/market-fleet";
 import { DriverBottomNav } from "./DriverBottomNav";
 import { useTamp } from "@/context/TampContext";
@@ -22,7 +22,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [pathname, search]);
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] bg-background">
+    <div className="flex h-[calc(100dvh-4rem)] bg-background">
       <Sidebar />
       <section
         ref={contentRef}
@@ -32,8 +32,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {children}
         </div>
       </section>
-      {individual && <IndividualBottomNav />}
-      {role === "DRIVER" && <DriverBottomNav />}
+      {(individual || role === "DRIVER") && <DriverBottomNav />}
     </div>
   );
 }

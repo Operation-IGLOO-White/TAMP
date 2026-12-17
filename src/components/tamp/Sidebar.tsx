@@ -198,7 +198,6 @@ const INDIVIDUAL_NAV: NavItem[] = [
   { to: "/transporter", label: "Home", icon: LayoutDashboard, exact: true, permission: "trucks.read" },
   { to: "/transporter/engagements", label: "Find Work", icon: RouteIcon, permission: "matches.read" },
   { to: "/driver", label: "My Jobs", icon: PackageCheck, permission: "trips.read" },
-  { to: "/transporter/fleet", label: "My Vehicle", icon: Truck, permission: "trucks.read" },
   { to: "/transporter/earnings", label: "Earnings", icon: WalletCards, permission: "finance.read" },
   { to: "/messages", label: "Messages", icon: MessageCircle, permission: "messages.read" },
 ];
@@ -208,30 +207,6 @@ function transporterNavigation(role: Role, party: ReturnType<typeof useTamp>["au
     ? INDIVIDUAL_NAV
     : NAV_BY_ROLE[role].filter(item => item.to !== "/transporter/market");
   return permittedNavigation(items, party);
-}
-
-export function IndividualBottomNav() {
-  const { authParty } = useTamp();
-  const { pathname, search } = useLocation();
-  const counts = useSidebarCounts(false);
-  return (
-    <nav aria-label="Transporter shortcuts" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden">
-      {permittedNavigation(INDIVIDUAL_NAV, authParty).map(item => {
-        const active = navItemActive(item, pathname, search)
-          || (item.to === "/transporter/engagements" && pathname === "/transporter/market");
-        const Icon = item.icon;
-        return (
-          <Link key={item.to} to={item.to} aria-current={active ? "page" : undefined}
-            className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[10px] font-semibold text-muted-foreground aria-[current=page]:bg-signal/15 aria-[current=page]:text-foreground">
-            <span className="relative"><Icon className="size-5" />
-              {!!counts[item.to] && <span className="absolute -right-3 -top-1 rounded-full bg-signal px-1 text-[9px] text-black">{counts[item.to]}</span>}
-            </span>
-            {item.label}
-          </Link>
-        );
-      })}
-    </nav>
-  );
 }
 
 export function Sidebar() {
@@ -432,7 +407,7 @@ function navItemActive(item: NavItem, pathname: string, search: string) {
   return [...new URLSearchParams(targetQuery)].every(([key, value]) => current.get(key) === value);
 }
 
-function useSidebarCounts(playSound = true): Record<string, number> {
+export function useSidebarCounts(playSound = true): Record<string, number> {
   const { role, me, authParty, matches, trips, dispatches, parties, trucks, vehicles, disputes, loads } = useTamp();
   const passengerCount = useCharterEngagements().data ?? 0;
   const marketCount = marketWorkCount(useMarketInbox(me.id, marketDriver(authParty)).data);

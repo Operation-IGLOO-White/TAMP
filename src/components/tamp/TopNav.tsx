@@ -1,3 +1,4 @@
+import { marketDriver } from "@/lib/market-fleet";
 import { Link, useNavigate } from "@/lib/nav";
 import {
   Bell,
@@ -66,7 +67,7 @@ export function TopNav() {
     <>
       <nav className="sticky top-0 z-50 flex h-16 items-center justify-between border-b border-border bg-graphite/95 px-4 shadow-sm backdrop-blur-xl md:px-5">
         <div className="flex items-center gap-2.5">
-          {role !== "DRIVER" && (
+          {role !== "DRIVER" && !marketDriver(authParty) && (
             <button
               onClick={() => setMobileMenu((open) => !open)}
               className="grid size-10 place-items-center rounded-xl border border-border text-muted-foreground hover:bg-steel/50 hover:text-foreground md:hidden"
@@ -77,19 +78,19 @@ export function TopNav() {
             </button>
           )}
           <Link to={HOME_BY_ROLE[role]} className="transition-transform hover:scale-[1.02]">
-            <BrandLogo className="h-12" priority />
+            <BrandLogo className="h-12 w-[clamp(5rem,28vw,10rem)] [&>img]:max-w-full [&>img]:object-contain" priority />
           </Link>
         </div>
 
         <div className="flex items-center gap-1.5">
-          <AppVersion />
+          <span className="hidden min-[380px]:inline-flex"><AppVersion /></span>
           <OrganisationSwitcher />
           <NotificationsMenu />
           <ProfileMenu />
         </div>
       </nav>
       <VerificationNotice party={authParty} profilePath={PROFILE_BY_ROLE[role]} />
-      {role !== "DRIVER" && (
+      {role !== "DRIVER" && !marketDriver(authParty) && (
         <MobileNavigation open={mobileMenu} onClose={() => setMobileMenu(false)} />
       )}
     </>
@@ -103,7 +104,7 @@ function VerificationNotice({ party, profilePath }: { party: Party; profilePath:
   return (
     <div
       role="status"
-      className={`fixed inset-x-3 bottom-3 z-[45] mx-auto flex max-w-lg items-center gap-3 rounded-xl border px-3 py-2.5 shadow-2xl backdrop-blur-xl md:inset-x-auto md:bottom-5 md:right-5 md:mx-0 md:w-[390px] ${
+      className={`fixed inset-x-3 ${party.role === "DRIVER" || marketDriver(party) ? "bottom-[calc(6rem+env(safe-area-inset-bottom))]" : "bottom-3"} z-[45] mx-auto flex max-w-lg items-center gap-3 rounded-xl border px-3 py-2.5 shadow-2xl backdrop-blur-xl md:inset-x-auto md:bottom-5 md:right-5 md:mx-0 md:w-[390px] ${
         rejected ? "border-danger/40 bg-background/95" : "border-signal/50 bg-background/95"
       }`}
     >

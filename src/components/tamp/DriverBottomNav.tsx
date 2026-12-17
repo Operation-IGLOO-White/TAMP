@@ -1,3 +1,5 @@
+import { marketDriver } from "@/lib/market-fleet";
+import { HOME_BY_ROLE, PROFILE_BY_ROLE } from "@/lib/role-routes";
 import { BriefcaseBusiness, Home, MessageCircle, Navigation, UserRound } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
@@ -10,7 +12,9 @@ type NavKey = "home" | "jobs" | "navigate" | "messages" | "profile";
 
 export function DriverBottomNav() {
   const { pathname, search } = useLocation();
-  const { me, trips, dispatches } = useTamp();
+  const { me, authParty, role, trips, dispatches } = useTamp();
+  const home = HOME_BY_ROLE[role];
+  const profile = PROFILE_BY_ROLE[role];
   const [unreadMessages, setUnreadMessages] = useState(0);
 
   const latestDispatch = useMemo(() => {
@@ -52,16 +56,16 @@ export function DriverBottomNav() {
   }, []);
 
   const params = new URLSearchParams(search);
-  const active: NavKey =
-    pathname === "/driver/home"
+  const active: NavKey | undefined =
+    pathname === home
       ? "home"
       : pathname === "/messages"
         ? "messages"
-        : pathname === "/driver/profile"
+        : pathname === profile
           ? "profile"
           : pathname === "/driver" && params.get("navigate") === "1"
             ? "navigate"
-            : "jobs";
+            : pathname === "/driver" || !marketDriver(authParty) ? "jobs" : undefined;
 
   const items: {
     key: NavKey;
@@ -71,11 +75,11 @@ export function DriverBottomNav() {
     badge?: number;
     prominent?: boolean;
   }[] = [
-    { key: "home", label: "Home", to: "/driver/home", icon: Home },
+    { key: "home", label: "Home", to: home, icon: Home },
     { key: "jobs", label: "Jobs", to: "/driver", icon: BriefcaseBusiness, badge: pendingJobs },
     { key: "navigate", label: "Navigate", to: "/driver?navigate=1", icon: Navigation, prominent: true },
     { key: "messages", label: "Messages", to: "/messages", icon: MessageCircle, badge: unreadMessages },
-    { key: "profile", label: "Profile", to: "/driver/profile", icon: UserRound },
+    { key: "profile", label: "Profile", to: profile, icon: UserRound },
   ];
 
   return (
