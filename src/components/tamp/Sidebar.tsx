@@ -213,8 +213,12 @@ function useWorkspaceNavigation(role: Role, party: ReturnType<typeof useTamp>["a
     return list.flatMap(item => {
       if (item.to === "/admin/module-access" && party?.systemRole !== "system_super_user") return [];
       const module: Module | undefined = item.to === "/asset-hire" ? "assetRental" :
+        item.to === "/owner/contracts" ? "freightContracts" :
         ["/passenger-charter", "/transporter/passenger-fleet"].includes(item.to) ? "passengerCharter" : undefined;
       if (module && access?.[module] === false) {
+        if (item.to === "/owner/contracts" && access.freightContractsRecords) {
+          return [{ ...item, label: "Contract records" }];
+        }
         if (item.to === "/asset-hire" && access.assetRentalRecords) {
           return [{ ...item, label: "Rental records" }];
         }

@@ -1,3 +1,5 @@
+import { useModuleAccess } from "@/lib/module-access";
+import { ReturnLoadReservations } from "./ReturnLoadReservations";
 import { SharedShipmentHistory } from "./SharedJourneyViews";
 import { useReturnLoads } from "@/lib/use-return-loads";
 import { useId } from "react";
@@ -8,14 +10,15 @@ import { ReturnLoadRecommendations } from "./ReturnLoadRecommendations";
 
 /** Hash-backed tabs keep inbox and direct links on the right panel. */
 export function LoadPlanningTabs({ transporter = false }: { transporter?: boolean }) {
+  const access = useModuleAccess().data;
   const returnLoads = useReturnLoads(transporter);
   const location = useLocation();
   const navigate = useNavigate();
   const id = useId();
   const tabs = [
-    ...(transporter ? [{ key: "shared-loads", label: "Shared loads" }] : []),
+    ...(transporter && access?.sharedLoads !== false ? [{ key: "shared-loads", label: "Shared loads" }] : []),
     { key: "shared-agreements", label: "Shared agreements" },
-    ...(transporter ? [{ key: "return-reservations", label: "Return loads" }] : []),
+    ...(transporter ? [{ key: "return-reservations", label: access?.returnLoads === false ? "Return-load records" : "Return loads" }] : []),
   ];
   const active = tabs.findIndex((tab) => `#${tab.key}` === location.hash);
   const selected = active < 0 ? 0 : active;
@@ -55,11 +58,11 @@ export function LoadPlanningTabs({ transporter = false }: { transporter?: boolea
               select(next);
               document.getElementById(`${id}-tab-${tabs[next]?.key}`)?.focus();
             }}
-            className={`shrink-0 rounded-lg px-4 py-2 text-sm font-bold transition-colors motion-reduce:transition-none ${selected === index ? "bg-signal text-signal-foreground" : tab.key === "return-reservations" && (returnLoads.data?.total ?? 0) > 0 ? "bg-signal/10 text-foreground ring-1 ring-inset ring-signal/40 hover:bg-signal/20" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+            className={`shrink-0 rounded-lg px-4 py-2 text-sm font-bold transition-colors motion-reduce:transition-none ${selected === index ? "bg-signal text-signal-foreground" : tab.key === "return-reservations" && access?.returnLoads !== false && (returnLoads.data?.total ?? 0) > 0 ? "bg-signal/10 text-foreground ring-1 ring-inset ring-signal/40 hover:bg-signal/20" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
           >
             {tab.label}
             {transporter &&
-              tab.key === "return-reservations" &&
+              tab.key === "return-reservations" && access?.returnLoads !== false &&
               (returnLoads.data?.total ?? 0) > 0 && (
                 <span
                   className="ml-2 rounded-full bg-signal px-2 py-0.5 text-xs text-signal-foreground"
@@ -88,7 +91,7 @@ export function LoadPlanningTabs({ transporter = false }: { transporter?: boolea
               <SharedShipmentHistory />
             </div>
           ) : (
-            <ReturnLoadRecommendations query={returnLoads} />
+            access?.returnLoads === false ? <ReturnLoadReservations /> : <ReturnLoadRecommendations query={returnLoads} />
           )}
         </div>
       ))}

@@ -20,6 +20,7 @@ import { useMemo, useState } from "react";
 import type { ComponentType } from "react";
 import { toast } from "sonner";
 import { AppShell, PageHeader } from "@/components/tamp/AppShell";
+import { OrganisationModules } from "@/components/tamp/OrganisationModules";
 import { useTamp } from "@/context/TampContext";
 import { Link } from "@/lib/nav";
 import { zar } from "@/lib/tamp-data";
@@ -310,6 +311,7 @@ export default function OrganisationPage() {
                   )}
                   {canCreate && (
                     <div className="flex flex-wrap gap-2">
+                      <OrganisationModules key={active.id} organisation={active} />
                       {active.verification !== "VERIFIED" && (
                         <button
                           onClick={() => verifyOrganisation.mutate("VERIFIED")}
@@ -356,6 +358,7 @@ export default function OrganisationPage() {
                     }}
                   >
                     <input
+                      key={active.id}
                       name="name"
                       defaultValue={active.name}
                       className="flex-1 rounded-md border border-border px-3 py-2 text-sm"

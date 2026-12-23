@@ -1,11 +1,29 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTamp } from "@/context/TampContext";
 
-export const moduleLabels = { assetRental: "Asset Rental", passengerCharter: "Passenger Charter" };
+export const moduleLabels = {
+  assetRental: "Asset Rental",
+  passengerCharter: "Passenger Charter",
+  market: "TAMP Market",
+  freightContracts: "Freight Contracts",
+  sharedLoads: "Shared Loads",
+  returnLoads: "Return Loads",
+};
 export type Module = keyof typeof moduleLabels;
-export type ModulePolicy = { mode: "all" | "selected" | "off"; organisationIds: string[] };
+export type ModulePolicy = { mode: "all" | "selected" | "except" | "off"; organisationIds: string[] };
 
-export async function moduleRequest<T>(path: string, policy?: ModulePolicy): Promise<T> {
+export type AdminModuleSettings = {
+  organisations: { id: string; name: string }[];
+  policies: Record<Module, ModulePolicy>;
+};
+
+export function organisationModuleEnabled(policy: ModulePolicy, organisationId: string) {
+  const listed = policy.organisationIds.includes(organisationId);
+  return policy.mode === "all" || (policy.mode === "selected" && listed)
+    || (policy.mode === "except" && !listed);
+}
+
+export async function moduleRequest<T>(path: string, policy?: ModulePolicy | { enabled: boolean }): Promise<T> {
   const response = await fetch("/api/v1/" + path, {
     method: policy ? "PUT" : "GET",
     headers: { "Content-Type": "application/json", "X-TAMP-Request": "1" },

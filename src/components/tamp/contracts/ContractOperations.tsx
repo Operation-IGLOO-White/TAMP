@@ -20,10 +20,12 @@ type Operations = {
 export function ContractOperations({
   contract,
   canWrite,
+  canPublish = true,
   done,
 }: {
   contract: FreightContract;
   canWrite: boolean;
+  canPublish?: boolean;
   done: (record: FreightContract) => void;
 }) {
   const { refreshDomain } = useTamp();
@@ -99,7 +101,7 @@ export function ContractOperations({
           {notice}
         </p>
       )}
-      {canWrite && (contract.status === "DRAFT" || contract.status === "PAUSED") && (
+      {canWrite && canPublish && (contract.status === "DRAFT" || contract.status === "PAUSED") && (
         <form
           className="space-y-4"
           onSubmit={(event) => {

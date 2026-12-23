@@ -1,3 +1,4 @@
+import { useModuleAccess } from "@/lib/module-access";
 import { ContractOperations } from "@/components/tamp/contracts/ContractOperations";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -17,7 +18,8 @@ export default function ContractsPage() {
   const { authParty } = useTamp();
   const [params, setParams] = useSearchParams();
   const id = params.get("id");
-  const creating = params.get("view") === "new";
+  const enabled = useModuleAccess().data?.freightContracts !== false;
+  const creating = enabled && params.get("view") === "new";
   const [edit, setEdit] = useState(false);
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
@@ -66,7 +68,7 @@ export default function ContractsPage() {
       <PageHeader
         title="Contract Workspace"
         actions={
-          !id && !creating && canWrite ? (
+          !id && !creating && canWrite && enabled ? (
             <button
               onClick={() => setParams({ view: "new" })}
               className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-signal px-4 text-xs font-bold text-black"
@@ -86,6 +88,7 @@ export default function ContractsPage() {
         }
       />
       <div className="space-y-5 p-4 sm:p-6">
+        {!enabled && <p className="rounded-xl border border-border bg-card p-4 text-sm">New freight contracts are disabled for this organisation.</p>}
         {!canWrite && (
           <p className="rounded-xl border border-signal/30 bg-signal/5 p-4 text-sm">
             Contracts are read-only. Verified Freight Owner teams with load management rights can
@@ -136,6 +139,7 @@ export default function ContractsPage() {
                     key={data.id}
                     contract={data}
                     canWrite={canWrite}
+                    canPublish={enabled}
                     done={(record) => void saved(record)}
                   />
                   <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">

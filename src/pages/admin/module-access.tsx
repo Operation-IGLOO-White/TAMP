@@ -1,22 +1,26 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, BusFront, Forklift, Save, Search, ShieldCheck } from "lucide-react";
+import { Building2, BusFront, ClipboardList, Repeat, Route, Store, Forklift, Save, Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell, PageHeader } from "@/components/tamp/AppShell";
 import { LoadingIndicator } from "@/components/tamp/LoadingIndicator";
-import { moduleLabels, moduleRequest, type Module, type ModulePolicy } from "@/lib/module-access";
+import { moduleLabels, moduleRequest, type AdminModuleSettings, type Module, type ModulePolicy } from "@/lib/module-access";
 
 type Organisation = { id: string; name: string };
-type Settings = { organisations: Organisation[]; policies: Record<Module, ModulePolicy> };
 
 const modules = [
   { id: "assetRental", icon: Forklift },
   { id: "passengerCharter", icon: BusFront },
+  { id: "market", icon: Store },
+  { id: "freightContracts", icon: ClipboardList },
+  { id: "sharedLoads", icon: Route },
+  { id: "returnLoads", icon: Repeat },
 ] as const;
 
 const modes = [
   { value: "all", label: "Available to all organisations" },
   { value: "selected", label: "Selected organisations only" },
+  { value: "except", label: "All except selected organisations" },
   { value: "off", label: "Off for everyone" },
 ] as const;
 
@@ -47,7 +51,7 @@ function PolicyForm({ module, initial, organisations, active }: {
       const updated = await moduleRequest<ModulePolicy>("admin/module-access/" + module, policy);
       setSaved(updated);
       setPolicy(updated);
-      client.setQueryData<Settings>(["admin-module-access"], settings => settings && ({
+      client.setQueryData<AdminModuleSettings>(["admin-module-access"], settings => settings && ({
         ...settings,
         policies: { ...settings.policies, [module]: updated },
       }));
@@ -76,7 +80,7 @@ function PolicyForm({ module, initial, organisations, active }: {
             </select>
           </label>
         </div>
-        {policy.mode === "selected" && (
+        {(policy.mode === "selected" || policy.mode === "except") && (
           <section aria-label="Organisation access">
             <div className="flex flex-col gap-3 border-b border-border bg-steel/20 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
               <label className="relative block w-full sm:max-w-sm">
@@ -85,7 +89,7 @@ function PolicyForm({ module, initial, organisations, active }: {
                   onChange={event => setSearch(event.target.value)}
                   className="h-10 w-full rounded-md border border-border bg-background pl-9 pr-3 text-sm outline-none focus:border-signal" />
               </label>
-              <p className="text-xs text-muted-foreground">{selected.size} of {organisations.length} selected</p>
+              <p className="text-xs text-muted-foreground">{selected.size} of {organisations.length} {policy.mode === "except" ? "excluded" : "selected"}</p>
             </div>
             <div className="max-h-72 divide-y divide-border overflow-y-auto">
               {visible.length === 0 && <p className="p-8 text-center text-sm text-muted-foreground">No organisations found.</p>}
@@ -124,7 +128,7 @@ export default function ModuleAccess() {
   const [active, setActive] = useState<Module>("assetRental");
   const query = useQuery({
     queryKey: ["admin-module-access"],
-    queryFn: () => moduleRequest<Settings>("admin/module-access"),
+    queryFn: () => moduleRequest<AdminModuleSettings>("admin/module-access"),
     retry: false,
     staleTime: 0,
   });
@@ -138,7 +142,7 @@ export default function ModuleAccess() {
             <ShieldCheck aria-hidden="true" className="size-5 text-signal" />
             <h2 className="font-black">Platform and organisation access</h2>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">Choose which organisations can start new requests. Existing bookings remain accessible.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Choose which organisations can start new work. Existing bookings remain accessible.</p>
         </section>
         {query.isPending && <LoadingIndicator />}
         {query.isError && <div className="app-surface flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
