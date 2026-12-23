@@ -1,3 +1,4 @@
+import { useModuleAccess } from "@/lib/module-access";
 import { LoadingIndicator } from "@/components/tamp/LoadingIndicator";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -117,8 +118,9 @@ function AssetHireWorkspace({ bookingId }: { bookingId: string | null }) {
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const client = useQueryClient();
-  const canList = role === "TRANSPORTER" && hasPermission(authParty, "trucks.manage");
-  const canBook = hasPermission(authParty, role === "TRANSPORTER" ? "matches.manage" : "loads.manage");
+  const enabled = useModuleAccess().data?.assetRental !== false;
+  const canList = enabled && role === "TRANSPORTER" && hasPermission(authParty, "trucks.manage");
+  const canBook = enabled && hasPermission(authParty, role === "TRANSPORTER" ? "matches.manage" : "loads.manage");
   const canMove = hasPermission(authParty, role === "TRANSPORTER" ? "trucks.manage" : "loads.manage");
   const key = ["asset-hire", authParty?.id, authParty?.activeOrganisationId];
   const query = useQuery({
@@ -130,7 +132,9 @@ function AssetHireWorkspace({ bookingId }: { bookingId: string | null }) {
   const linkedBooking = bookingId ? bookings.find((booking) => booking.id === bookingId) : undefined;
   const tab = linkedBooking
     ? linkedBooking.incoming ? "incoming" : requestStatuses.includes(linkedBooking.status) ? "requests" : "hires"
-    : params.get("view") ?? "browse";
+    : !enabled && !["requests", "hires", "incoming", "moves"].includes(params.get("view") ?? "")
+      ? role === "TRANSPORTER" ? "incoming" : "hires"
+      : params.get("view") ?? "browse";
   const tableView = params.get("layout") === "table";
   const assetTab = tab === "browse" || tab === "assets";
   const rentalTab = ["requests", "hires", "incoming"].includes(tab);
@@ -184,7 +188,7 @@ function AssetHireWorkspace({ bookingId }: { bookingId: string | null }) {
     <main className="p-4 sm:p-6">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
       <nav aria-label="Asset Rental" className="flex flex-wrap gap-2">
-        {tabs.map(([value, label]) => <button key={value} className={tab === value ? primary : button}
+        {tabs.filter(([value]) => enabled || ["requests", "hires", "incoming", "moves"].includes(value)).map(([value, label]) => <button key={value} className={tab === value ? primary : button}
           onClick={() => changeTab(value)} aria-current={tab === value ? "page" : undefined}>
           {label}
           {value === "hires" && acceptedRentals.length > 0 && <span className="ml-2 rounded-full bg-positive/15 px-2 py-0.5 text-xs font-bold text-positive">

@@ -59,6 +59,7 @@ function VerificationRoute() {
   </RequireRole>;
 }
 
+const AdminModuleAccess = lazy(() => import("@/pages/admin/module-access"));
 const Page44 = lazy(() => import("@/pages/admin/access-control"));
 const Page45 = lazy(() => import("@/pages/admin/matching"));
 const Page46 = lazy(() => import("@/pages/driver/dashboard"));
@@ -85,6 +86,7 @@ export default function App() {
             <Route path="/passenger-charter" element={<RequireRole role={["FREIGHT_OWNER", "TRANSPORTER"]} permission="loads.read"><PassengerCharter mode="catalogue" /></RequireRole>} />
             <Route path="/transporter/passenger-fleet" element={<RequireRole role="TRANSPORTER" permission="trucks.read"><PassengerCharter mode="fleet" /></RequireRole>} />
             <Route path="/admin/passenger-fleet" element={<RequireRole role="ADMIN" permission="platform.admin"><Navigate to="/admin/verification?queue=passenger" replace /></RequireRole>} />
+            <Route path="/admin/module-access" element={<RequireRole role="ADMIN" permission="platform.admin"><AdminModuleAccess /></RequireRole>} />
             <Route path="/403" element={<Page0 />} />
             <Route
               path="/admin/oversight"

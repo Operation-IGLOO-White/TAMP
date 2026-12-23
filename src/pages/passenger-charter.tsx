@@ -1,3 +1,4 @@
+import { useModuleAccess } from "@/lib/module-access";
 import { LoadingIndicator } from "@/components/tamp/LoadingIndicator";
 import { passengerVehicleAsset } from "@/lib/passenger-assets";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -73,11 +74,12 @@ export default function PassengerCharter({ mode }: { mode: Mode }) {
 function PassengerWorkspace({ mode }: { mode: Mode }) {
   const { authParty, role } = useTamp();
   const [params, setParams] = useSearchParams();
-  const showBookings = mode === "catalogue" && (params.has("booking") || params.get("view") === "bookings");
+  const enabled = useModuleAccess().data?.passengerCharter !== false;
+  const showBookings = mode === "catalogue" && (!enabled || params.has("booking") || params.get("view") === "bookings");
   const [requestListing, setRequestListing] = useState<CharterListing | "compare" | null>(null);
-  const canRequest = hasPermission(authParty, role === "TRANSPORTER" ? "matches.manage" : "loads.manage");
+  const canRequest = enabled && hasPermission(authParty, role === "TRANSPORTER" ? "matches.manage" : "loads.manage");
   const showCatalogue = mode === "catalogue" && !showBookings && !requestListing;
-  const canEdit = mode === "fleet" && hasPermission(authParty, "trucks.manage");
+  const canEdit = enabled && mode === "fleet" && hasPermission(authParty, "trucks.manage");
   const fleet = useQuery({
     queryKey: ["passenger-fleet", authParty?.id, authParty?.activeOrganisationId],
     queryFn: () => trpc.query<Workspace>("passenger.fleet"),
@@ -166,7 +168,7 @@ function PassengerWorkspace({ mode }: { mode: Mode }) {
       : undefined} />
     <div className="grid w-full min-w-0 gap-5 p-4 md:p-6">
       {mode === "catalogue" && !requestListing && <nav aria-label="Passenger Charter" className="flex flex-wrap gap-2">
-        <Link to="/passenger-charter" className={showBookings ? button : primary}>Browse vehicles</Link>
+        {enabled && <Link to="/passenger-charter" className={showBookings ? button : primary}>Browse vehicles</Link>}
         <Link to="/passenger-charter?view=bookings" className={showBookings ? primary : button}>Charter requests & bookings</Link>
         {!showBookings && canRequest && <button className={primary + " ml-auto"} onClick={() => setRequestListing("compare")}>
           Find a transporter

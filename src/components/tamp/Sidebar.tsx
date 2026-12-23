@@ -1,3 +1,4 @@
+import { useModuleAccess, type Module } from "@/lib/module-access";
 import { marketDriver } from "@/lib/market-fleet";
 import { activeJob, marketWorkCount, useMarketInbox } from "@/lib/market-quotes";
 import { driverJobState } from "@/lib/driver-jobs";
@@ -155,6 +156,7 @@ const NAV_BY_ROLE: Record<Role, NavItem[]> = {
         { to: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true, permission: "platform.admin" },
         { to: "/admin/organisations", label: "Organisations", icon: Building2, permission: "organisations.read" },
         { to: "/admin/users", label: "Users", icon: Users, permission: "users.read" },
+        { to: "/admin/module-access", label: "Module Access", icon: ShieldCheck, permission: "platform.admin" },
         { to: "/admin/access-control", label: "Access Control", icon: ShieldCheck, permission: "organisations.members.manage" },
       ],
     },
@@ -202,16 +204,34 @@ const INDIVIDUAL_NAV: NavItem[] = [
   { to: "/messages", label: "Messages", icon: MessageCircle, permission: "messages.read" },
 ];
 
-function transporterNavigation(role: Role, party: ReturnType<typeof useTamp>["authParty"]) {
+function useWorkspaceNavigation(role: Role, party: ReturnType<typeof useTamp>["authParty"]) {
   const items = marketDriver(party)
     ? INDIVIDUAL_NAV
     : NAV_BY_ROLE[role].filter(item => item.to !== "/transporter/market");
-  return permittedNavigation(items, party);
+  const access = useModuleAccess().data;
+  function filter(list: NavItem[]): NavItem[] {
+    return list.flatMap(item => {
+      if (item.to === "/admin/module-access" && party?.systemRole !== "system_super_user") return [];
+      const module: Module | undefined = item.to === "/asset-hire" ? "assetRental" :
+        ["/passenger-charter", "/transporter/passenger-fleet"].includes(item.to) ? "passengerCharter" : undefined;
+      if (module && access?.[module] === false) {
+        if (item.to === "/asset-hire" && access.assetRentalRecords) {
+          return [{ ...item, label: "Rental records" }];
+        }
+        if (item.to === "/passenger-charter" && access.passengerCharterRecords) {
+          return [{ ...item, label: "Charter records" }];
+        }
+        return [];
+      }
+      return [{ ...item, ...(item.children ? { children: filter(item.children) } : {}) }];
+    });
+  }
+  return filter(permittedNavigation(items, party));
 }
 
 export function Sidebar() {
   const { role, authParty, sidebarCollapsed, toggleSidebar } = useTamp();
-  const nav = transporterNavigation(role, authParty);
+  const nav = useWorkspaceNavigation(role, authParty);
   const counts = useSidebarCounts();
   const navigate = useNavigate();
   const location = useLocation();
@@ -308,7 +328,7 @@ export function Sidebar() {
 
 export function MobileNavigation({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { role, authParty } = useTamp();
-  const navigation = transporterNavigation(role, authParty);
+  const navigation = useWorkspaceNavigation(role, authParty);
   const counts = useSidebarCounts(false);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
     readOpenGroups(`tamp.sidebar.groups.mobile.${role}`),
